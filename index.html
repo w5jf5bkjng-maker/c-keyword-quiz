@@ -676,6 +676,17 @@ let joinedAt = Date.now();
 let myAnswers = {};                       /* 本局作答 {qIdx:bool} */
 let myGameId = null;
 let lastRenderedKey = "";
+let localStartAt = null;                  /* 本機推算的競賽開始時刻（不信任跨裝置時鐘） */
+let anchoredGameId = null;                /* localStartAt 對應的 gameId */
+function anchorLocalStart(state){
+  if(!state || state.phase!=="playing" || !state.gameId){ localStartAt=null; anchoredGameId=null; return; }
+  if(anchoredGameId === state.gameId && localStartAt !== null) return; /* 同局重送 retained 不重新錨定 */
+  const receivedAt = Date.now();
+  const delay = (state.startAt||0) - receivedAt;
+  /* startAt 在未來：倒數最多 3 秒（時鐘誤差不會卡住）；在過去：中途加入，用 startAt 推算進度 */
+  localStartAt = delay > 0 ? receivedAt + Math.min(delay, 3000) : state.startAt;
+  anchoredGameId = state.gameId;
+}
 
 async function sha256(text){
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -734,6 +745,7 @@ function connectMqtt(){
       else if(topic === T_STATE){
         const prevGame = roomState.gameId;
         roomState = text ? JSON.parse(text) : {phase:"lobby",gameId:null,questions:[],startAt:0,seconds:10};
+        anchorLocalStart(roomState);
         if(roomState.gameId !== prevGame){ myAnswers = {}; myGameId = roomState.gameId; }
         if(roomState.gameId && roomState.gameId !== myGameId){ myAnswers={}; myGameId=roomState.gameId; }
       }
@@ -798,7 +810,8 @@ function scoreOf(p){
 function currentQuestion(){
   if(roomState.phase!=="playing" || !roomState.questions.length) return {idx:-1,leftMs:0,phase:roomState.phase};
   const sec = roomState.seconds || 10;
-  const elapsed = Date.now() - roomState.startAt;
+  if(localStartAt === null || anchoredGameId !== roomState.gameId) anchorLocalStart(roomState);
+  const elapsed = Date.now() - localStartAt;
   if(elapsed < 0) return {idx:-1,leftMs:-elapsed,phase:"countdown"};
   const idx = Math.floor(elapsed/(sec*1000));
   if(idx >= roomState.questions.length) return {idx:roomState.questions.length,leftMs:0,phase:"finished"};
@@ -1000,7 +1013,7 @@ function adminStart(){
     startAt: Date.now()+3000,
     seconds: secondsPerQ()
   };
-  roomState = state; myAnswers = {}; myGameId = state.gameId;
+  roomState = state; myAnswers = {}; myGameId = state.gameId; anchorLocalStart(roomState);
   publish(T_STATE, state, true);
   publishPresence();
   lastRenderedKey = ""; renderMulti();
