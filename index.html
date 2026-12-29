@@ -663,6 +663,7 @@ const T_STATE  = PREFIX+"state";         /* retained: 房間狀態（管理者�
 const T_OVERRIDES = PREFIX+"overrides";  /* retained: {playerId:"spectator"} */
 const T_PLAYERS = PREFIX+"players/";     /* retained per player: players/<id> */
 const T_ANSWER = PREFIX+"answer";        /* 作答廣播（管理者彙總） */
+const T_TICK   = PREFIX+"tick";          /* retained: 房主每秒發布的權威進度 {gameId,idx,leftMs,phase,from} */
 
 let mqttClient = null, mqttConnected = false;
 let roomConfig = null;                    /* {salt,hash,seconds} */
@@ -673,7 +674,7 @@ let presenceOrder = {};                   /* id -> 本機首次收到 presence �
 let presenceSeq = 0;
 let isAdmin = false;
 let multiTab = "play";
-let heartbeatTimer = null, renderTimer = null;
+let heartbeatTimer = null, renderTimer = null, tickTimer = null;
 let joinedAt = Date.now();
 let myAnswers = {};                       /* 本局作答 {qIdx:bool} */
 let myGameId = null;
@@ -685,9 +686,35 @@ function anchorLocalStart(state){
   if(anchoredGameId === state.gameId && localStartAt !== null) return; /* 同局重送 retained 不重新錨定 */
   const receivedAt = Date.now();
   const delay = (state.startAt||0) - receivedAt;
-  /* startAt 在未來：倒數最多 3 秒（時鐘誤差不會卡住）；在過去：中途加入，用 startAt 推算進度 */
+  /* startAt 在未來：倒數最多 3 秒（時鐘誤差不會卡住）；在過去：中途加入，用 startAt 推算進度。
+     這只是還沒收到房主 tick 前的暫時錨定，收到 tick 後以 tick 為準。 */
   localStartAt = delay > 0 ? receivedAt + Math.min(delay, 3000) : state.startAt;
   anchoredGameId = state.gameId;
+}
+/* 房主權威同步：tick 的 idx 直接決定題號，leftMs 是相對值（本題剩餘毫秒），
+   玩家端以「收到時刻 + leftMs」回推本機開始時刻，完全不依賴跨裝置時鐘。
+   超過 3 秒沒收到 tick（房主離線）就沿用最後錨點以本機時間繼續推算跑完。 */
+let lastTick = null;                      /* {gameId,idx,leftMs,phase,from,recvAt} */
+function applyProgress(gameId, idx, leftMs, phase, recvAt){
+  if(!gameId || roomState.gameId !== gameId) return false;
+  const sec = (roomState.seconds || 10) * 1000;
+  const n = roomState.questions ? roomState.questions.length : 0;
+  if(phase === "countdown") localStartAt = recvAt + Math.max(0, leftMs||0);
+  else if(phase === "finished") localStartAt = recvAt + Math.max(0, leftMs||0) - n*sec;
+  else localStartAt = recvAt + Math.max(0, leftMs||0) - (idx+1)*sec;
+  anchoredGameId = gameId;
+  return true;
+}
+function onTick(t){
+  if(!t || !t.gameId || t.from === myId) return;   /* 房主不吃自己的 tick，避免延遲累積漂移 */
+  t.recvAt = Date.now();
+  lastTick = t;
+  applyProgress(t.gameId, t.idx, t.leftMs, t.phase, t.recvAt);
+}
+function publishTick(){
+  if(roomState.phase !== "playing" || !roomState.gameId) return;
+  const cq = currentQuestion();
+  publish(T_TICK, {gameId:roomState.gameId, idx:cq.idx, leftMs:Math.round(cq.leftMs), phase:cq.phase, from:myId}, true);
 }
 
 async function sha256(text){
@@ -709,6 +736,9 @@ function joinMulti(){
   heartbeatTimer = setInterval(()=>{ publishPresence(); prunePresences(); }, 8000);
   if(renderTimer) clearInterval(renderTimer);
   renderTimer = setInterval(()=>{ if(currentView==="multi") renderMulti(); }, 200);
+  if(tickTimer) clearInterval(tickTimer);
+  /* 只有房主每秒發布權威 tick（管理者非房主時不發，避免雙寫） */
+  tickTimer = setInterval(()=>{ if(mqttConnected && iAmHost()) publishTick(); }, 1000);
   renderMulti();
 }
 function leaveMulti(){
@@ -718,6 +748,7 @@ function leaveMulti(){
   delete presences[myId]; delete presenceOrder[myId];
   if(heartbeatTimer) clearInterval(heartbeatTimer);
   if(renderTimer) clearInterval(renderTimer);
+  if(tickTimer) clearInterval(tickTimer);
   goHome();
 }
 window.addEventListener("beforeunload",()=>{
@@ -734,7 +765,7 @@ function connectMqtt(){
   });
   mqttClient.on("connect", ()=>{
     mqttConnected = true;
-    mqttClient.subscribe([T_CONFIG, T_STATE, T_OVERRIDES, T_PLAYERS+"+", T_ANSWER], {qos:1});
+    mqttClient.subscribe([T_CONFIG, T_STATE, T_TICK, T_OVERRIDES, T_PLAYERS+"+", T_ANSWER], {qos:1});
     if(currentView==="multi" && myName) publishPresence(); /* 重連後恢復 */
     renderMulti();
   });
@@ -748,9 +779,17 @@ function connectMqtt(){
         const prevGame = roomState.gameId;
         roomState = text ? JSON.parse(text) : {phase:"lobby",gameId:null,questions:[],startAt:0,seconds:10};
         anchorLocalStart(roomState);
+        /* 中途加入/重新整理：優先用 retained tick 落到正確題號，沒有 tick 才用 state.progress */
+        if(roomState.gameId && roomState.gameId !== prevGame){
+          if(lastTick && lastTick.gameId === roomState.gameId && lastTick.from !== myId)
+            applyProgress(lastTick.gameId, lastTick.idx, lastTick.leftMs, lastTick.phase, lastTick.recvAt);
+          else if(roomState.progress)
+            applyProgress(roomState.gameId, roomState.progress.idx, roomState.progress.leftMs, roomState.progress.phase, Date.now());
+        }
         if(roomState.gameId !== prevGame){ myAnswers = {}; myGameId = roomState.gameId; }
         if(roomState.gameId && roomState.gameId !== myGameId){ myAnswers={}; myGameId=roomState.gameId; }
       }
+      else if(topic === T_TICK){ if(text) onTick(JSON.parse(text)); }
       else if(topic === T_OVERRIDES){ overrides = text ? JSON.parse(text) : {}; }
       else if(topic.startsWith(T_PLAYERS)){
         const id = topic.slice(T_PLAYERS.length);
@@ -1037,23 +1076,29 @@ function startGame(){
     gameId:"g"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
     questions: makeQuestions(),
     startAt: Date.now()+3000,
-    seconds: secondsPerQ()
+    seconds: secondsPerQ(),
+    progress: {idx:-1, leftMs:3000, phase:"countdown"}
   };
   roomState = state; myAnswers = {}; myGameId = state.gameId; anchorLocalStart(roomState);
   publish(T_STATE, state, true);
+  if(iAmHost()) publishTick();
   publishPresence();
   lastRenderedKey = ""; renderMulti();
 }
 function endGame(){
-  roomState = Object.assign({}, roomState, {phase:"finished"});
+  roomState = Object.assign({}, roomState, {phase:"finished",
+    progress:{idx:(roomState.questions||[]).length, leftMs:0, phase:"finished"}});
   publish(T_STATE, roomState, true);
+  publish(T_TICK, {gameId:roomState.gameId, idx:roomState.progress.idx, leftMs:0, phase:"finished", from:myId}, true);
   lastRenderedKey = ""; renderMulti();
 }
 function resetRoom(){
-  roomState = {phase:"lobby", gameId:null, questions:[], startAt:0, seconds:secondsPerQ()};
+  roomState = {phase:"lobby", gameId:null, questions:[], startAt:0, seconds:secondsPerQ(),
+    progress:{idx:-1, leftMs:0, phase:"lobby"}};
   overrides = {};
-  myAnswers = {}; myGameId = null;
+  myAnswers = {}; myGameId = null; lastTick = null;
   publish(T_STATE, roomState, true);
+  if(mqttClient && mqttConnected) mqttClient.publish(T_TICK, "", {retain:true,qos:1}); /* 清除 retained tick */
   publish(T_OVERRIDES, overrides, true);
   publishPresence();
   lastRenderedKey = ""; renderMulti();
