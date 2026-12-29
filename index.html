@@ -753,7 +753,7 @@ function connectMqtt(){
       else if(topic.startsWith(T_PLAYERS)){
         const id = topic.slice(T_PLAYERS.length);
         if(!text) delete presences[id];
-        else presences[id] = JSON.parse(text);
+        else { presences[id] = JSON.parse(text); presences[id]._recvAt = Date.now(); }
       }
       else if(topic === T_ANSWER){
         /* 管理者彙總作答：即時更新該玩家 presence 的答案並重新計分廣播畫面 */
@@ -780,7 +780,7 @@ function publishPresence(){
 function prunePresences(){
   const now = Date.now();
   Object.keys(presences).forEach(id=>{
-    if(id!==myId && now - (presences[id].lastSeen||0) > 30000) delete presences[id];
+    if(id!==myId && now - (presences[id]._recvAt || presences[id].lastSeen || 0) > 30000) delete presences[id];
   });
 }
 /* 名單與角色：依加入時間排序，未被拉入觀戰的前 4 名是玩家，其餘觀戰 */
