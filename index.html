@@ -667,6 +667,7 @@ const T_TICK   = PREFIX+"tick";          /* retained: 房主每秒發布的權�
 
 let mqttClient = null, mqttConnected = false;
 let roomConfig = null;                    /* {salt,hash,seconds} */
+let configReceived = false;               /* 已收到 retained config（避免房主改秒數時覆寫管理者密碼） */
 let roomState = { phase:"lobby", gameId:null, questions:[], startAt:0, seconds:10 };
 let overrides = {};
 let presences = {};                       /* id -> {name,joinedAt,lastSeen,gameId,answers} */
@@ -774,7 +775,7 @@ function connectMqtt(){
   mqttClient.on("message", (topic, payload)=>{
     const text = payload.toString();
     try{
-      if(topic === T_CONFIG){ roomConfig = text ? JSON.parse(text) : null; }
+      if(topic === T_CONFIG){ roomConfig = text ? JSON.parse(text) : null; configReceived = true; }
       else if(topic === T_STATE){
         const prevGame = roomState.gameId;
         roomState = text ? JSON.parse(text) : {phase:"lobby",gameId:null,questions:[],startAt:0,seconds:10};
@@ -901,7 +902,7 @@ function panelsHTML(list){
 function hostControlsHTML(list){
   if(!(iAmHost(list) || isAdmin)) return "";
   if(roomState.phase==="finished" || currentQuestion().phase==="finished")
-    return '<div style="margin-top:14px"><button class="ghost-btn" style="background:#059669;color:#fff;font-weight:700" onclick="hostStart()">▶ 再來一局</button>'
+    return hostSecondsHTML() + '<div style="margin-top:14px"><button class="ghost-btn" style="background:#059669;color:#fff;font-weight:700" onclick="hostStart()">▶ 再來一局</button>'
       + '<button class="ghost-btn" onclick="hostReset()">↺ 回等待室</button></div>';
   if(roomState.phase==="playing")
     return '<div style="margin-top:14px"><button class="ghost-btn" onclick="hostEnd()">⏹ 結束競賽</button>'
@@ -965,13 +966,14 @@ function renderMulti(){
     html += '<p style="color:#94a3b8;margin-top:12px;line-height:1.8">每題 '+(secondsPerQ())+' 秒 · 共 10 題 · 題目全部統一<br>'
       + (iAmHost(list) ? '你是 👑 房主，人到齊就可以開始（未滿 4 人也可開始）'
          : '等待房主 '+(host?esc(host.name):"")+' 開始競賽（未滿 4 人也可開始）') + '</p>';
+    if(iAmHost(list)) html += hostSecondsHTML();
     if(iAmHost(list)) html += '<button class="ghost-btn" style="background:#059669;color:#fff;font-weight:700;font-size:18px;padding:15px 34px" onclick="hostStart()">▶ 開始競賽</button><br>';
     if(!isAdmin) html += '<button class="ghost-btn" onclick="openAdmin()">🔐 我是管理者</button>';
   }
   /* 避免每 200ms 整段重繪造成按鈕閃爍：只在結構改變時重繪，倒數另外更新 */
   const key = [multiTab,myRole,roomState.phase,roomState.gameId,cq.phase,cq.idx,
     list.map(p=>p.id+p.name+p.role+(p.isHost?"H":"")+p.score+JSON.stringify(p.answers||{})).join("|"),
-    cq.idx in myAnswers, mqttConnected, isAdmin].join("#");
+    cq.idx in myAnswers, mqttConnected, isAdmin, secondsPerQ()].join("#");
   if(key !== lastRenderedKey){
     lastRenderedKey = key;
     $("multi-area").innerHTML = html;
@@ -1060,12 +1062,33 @@ function renderAdmin(list){
     + panelsHTML(list)
     + '</div>';
 }
-function adminSetSeconds(){
-  const v = Math.max(3, Math.min(60, parseInt($("admin-seconds").value,10) || 10));
-  roomConfig = Object.assign({}, roomConfig, {seconds:v});
+/* 每題秒數：房主與管理者共用同一設定（retained config.seconds），後改的為準。
+   競賽進行中修改不影響本局（本局用 roomState.seconds），下一局 startGame 時讀取。 */
+function setSeconds(v){
+  v = Math.max(3, Math.min(60, parseInt(v,10) || 10));
+  if(!configReceived){ alert("尚未連上同步伺服器，請稍等幾秒再設定秒數"); return false; }
+  roomConfig = Object.assign({}, roomConfig, {seconds:v}); /* 保留 salt/hash，不動管理者密碼 */
   publish(T_CONFIG, roomConfig, true);
   lastRenderedKey = ""; renderMulti();
-  alert("已設定每題 "+v+" 秒（下一局生效）");
+  return true;
+}
+function adminSetSeconds(){
+  const v = Math.max(3, Math.min(60, parseInt($("admin-seconds").value,10) || 10));
+  if(setSeconds(v)) alert("已設定每題 "+v+" 秒（下一局生效）");
+}
+/* 房主在等待室/結束畫面直接調整每題秒數，免進管理者後臺 */
+function hostAdjustSeconds(delta){ if(iAmHost() || isAdmin) setSeconds(secondsPerQ() + delta); }
+function hostSetSecondsInput(el){ if(iAmHost() || isAdmin) setSeconds(el.value); }
+function hostSecondsHTML(){
+  const sec = secondsPerQ();
+  const inGame = roomState.phase === "playing";
+  return '<div style="margin:12px auto 4px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap">'
+    + '<span style="color:#94a3b8">👑 房主設定 · 每題秒數</span>'
+    + '<button class="ghost-btn" style="padding:8px 16px;font-size:18px" onclick="hostAdjustSeconds(-1)">−</button>'
+    + '<input type="number" min="3" max="60" value="'+sec+'" onchange="hostSetSecondsInput(this)" '
+    + 'style="width:70px;text-align:center;font-size:18px;padding:8px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0">'
+    + '<button class="ghost-btn" style="padding:8px 16px;font-size:18px" onclick="hostAdjustSeconds(1)">＋</button>'
+    + '<span style="color:#94a3b8">秒（3–60，改了立即同步'+(inGame?"，本局不變、下一局生效":"")+'）</span></div>';
 }
 /* 開局/結束/重置共用邏輯：管理者與房主都走這套 */
 function startGame(){
