@@ -664,6 +664,7 @@ const T_OVERRIDES = PREFIX+"overrides";  /* retained: {playerId:"spectator"} */
 const T_PLAYERS = PREFIX+"players/";     /* retained per player: players/<id> */
 const T_ANSWER = PREFIX+"answer";        /* 作答廣播（管理者彙總） */
 const T_TICK   = PREFIX+"tick";          /* retained: 房主每秒發布的權威進度 {gameId,idx,leftMs,phase,from} */
+const T_HOST   = PREFIX+"host";          /* retained: 全域房主 {hostId,ts}，房主每 3 秒更新心跳 */
 
 let mqttClient = null, mqttConnected = false;
 let roomConfig = null;                    /* {salt,hash,seconds} */
@@ -675,7 +676,12 @@ let presenceOrder = {};                   /* id -> 本機首次收到 presence �
 let presenceSeq = 0;
 let isAdmin = false;
 let multiTab = "play";
-let heartbeatTimer = null, renderTimer = null, tickTimer = null;
+let heartbeatTimer = null, renderTimer = null, tickTimer = null, hostTimer = null;
+let hostClaim = null;                    /* retained host {hostId,ts}，全域一致的房主判定依據 */
+let hostClaimRecvAt = 0;                 /* 本機收到 host 心跳的時刻（判斷失效用，不信任對方時鐘） */
+let hostReceived = false;                /* 已收到過 retained host */
+let mqttConnectedAt = 0;
+let lastHostPublishAt = 0, lastHostClaimAt = 0;
 let joinedAt = Date.now();
 let myAnswers = {};                       /* 本局作答 {qIdx:bool} */
 let myGameId = null;
@@ -740,6 +746,9 @@ function joinMulti(){
   if(tickTimer) clearInterval(tickTimer);
   /* 只有房主每秒發布權威 tick（管理者非房主時不發，避免雙寫） */
   tickTimer = setInterval(()=>{ if(mqttConnected && iAmHost()) publishTick(); }, 1000);
+  if(hostTimer) clearInterval(hostTimer);
+  hostTimer = setInterval(electHost, 1000);   /* 房主選舉 + 房主心跳 */
+  electHost();
   renderMulti();
 }
 function leaveMulti(){
@@ -750,6 +759,7 @@ function leaveMulti(){
   if(heartbeatTimer) clearInterval(heartbeatTimer);
   if(renderTimer) clearInterval(renderTimer);
   if(tickTimer) clearInterval(tickTimer);
+  if(hostTimer) clearInterval(hostTimer);
   goHome();
 }
 window.addEventListener("beforeunload",()=>{
@@ -766,7 +776,8 @@ function connectMqtt(){
   });
   mqttClient.on("connect", ()=>{
     mqttConnected = true;
-    mqttClient.subscribe([T_CONFIG, T_STATE, T_TICK, T_OVERRIDES, T_PLAYERS+"+", T_ANSWER], {qos:1});
+    mqttConnectedAt = Date.now();
+    mqttClient.subscribe([T_CONFIG, T_STATE, T_TICK, T_HOST, T_OVERRIDES, T_PLAYERS+"+", T_ANSWER], {qos:1});
     if(currentView==="multi" && myName) publishPresence(); /* 重連後恢復 */
     renderMulti();
   });
@@ -791,6 +802,7 @@ function connectMqtt(){
         if(roomState.gameId && roomState.gameId !== myGameId){ myAnswers={}; myGameId=roomState.gameId; }
       }
       else if(topic === T_TICK){ if(text) onTick(JSON.parse(text)); }
+      else if(topic === T_HOST){ onHostClaim(text); }
       else if(topic === T_OVERRIDES){ overrides = text ? JSON.parse(text) : {}; }
       else if(topic.startsWith(T_PLAYERS)){
         const id = topic.slice(T_PLAYERS.length);
@@ -827,7 +839,9 @@ function prunePresences(){
   });
 }
 /* 名單與角色：依本機首次收到 presence 的順序排序（不用各裝置 joinedAt，避免時鐘差），
-   未被拉入觀戰的前 4 名是玩家，其餘觀戰；第一位玩家自動成為房主 */
+   未被拉入觀戰的前 4 名是玩家，其餘觀戰。
+   房主不由本機順序判定（兩端順序可能不一致、會雙房主），改以 retained host 的
+   hostId 為全域依據，見 electHost()；有效房主在名單排 P1，其餘依 presence 順序。 */
 function roster(){
   prunePresences();
   const all = Object.keys(presences).map(id=>Object.assign({id, _seq:(id in presenceOrder ? presenceOrder[id] : Infinity)}, presences[id]))
@@ -840,12 +854,56 @@ function roster(){
     p.score = scoreOf(p);
     p.isHost = false;
   });
-  const host = all.find(p=>p.role==="player");
+  const host = hostOf(all);
   if(host) host.isHost = true;
-  return all;
+  const players = all.filter(p=>p.role==="player")
+    .sort((a,b)=>((b.isHost?1:0)-(a.isHost?1:0)) || (a._seq-b._seq));
+  return players.concat(all.filter(p=>p.role!=="player"));
 }
-function hostOf(list){ return (list||roster()).find(p=>p.role==="player") || null; }
+/* retained host 是否有效：hostId 在目前玩家名單內，且心跳未失效
+   （本機收到時刻 10 秒內；自己是房主時以自己最後發布時刻為準） */
+function hostValid(list){
+  if(!hostClaim || !hostClaim.hostId) return false;
+  const players = (list||roster()).filter(p=>p.role==="player");
+  if(!players.some(p=>p.id===hostClaim.hostId)) return false;
+  const seenAt = hostClaim.hostId===myId ? Math.max(hostClaimRecvAt, lastHostPublishAt) : hostClaimRecvAt;
+  return Date.now() - seenAt <= 10000;
+}
+function hostOf(list){
+  const all = list || roster();
+  if(!hostValid(all)) return null;
+  return all.find(p=>p.role==="player" && p.id===hostClaim.hostId) || null;
+}
 function iAmHost(list){ const h = hostOf(list); return !!h && h.id===myId; }
+function onHostClaim(text){
+  hostReceived = true;
+  hostClaim = text ? JSON.parse(text) : null;
+  hostClaimRecvAt = Date.now();
+}
+/* 全域房主選舉：無有效房主時，名單中 presence 順序第一位的玩家認領並 publish
+   retained host。兩端同時認領時 retained 最後寫入者勝出，所有端收到後收斂到
+   同一個房主。認領後不先自認房主，等 retained 回來 hostId 是自己才算（iAmHost
+   以 retained 為準），避免雙房主瞬間。房主每 3 秒更新 retained 心跳。 */
+function electHost(){
+  if(!mqttConnected || !myName || currentView!=="multi") return;
+  const now = Date.now();
+  if(now - mqttConnectedAt < 2000) return;   /* 等 retained host 送達，避免新加入者搶房主 */
+  const list = roster();
+  if(hostValid(list)){
+    if(hostClaim.hostId===myId && now - lastHostPublishAt >= 3000) publishHostClaim();
+    return;
+  }
+  const candidate = list.filter(p=>p.role==="player")
+    .sort((a,b)=>(a._seq-b._seq) || (a.id<b.id?-1:1))[0];
+  if(candidate && candidate.id===myId && now - lastHostClaimAt >= 2500){
+    lastHostClaimAt = now;
+    publishHostClaim();
+  }
+}
+function publishHostClaim(){
+  lastHostPublishAt = Date.now();
+  publish(T_HOST, {hostId:myId, ts:lastHostPublishAt}, true);
+}
 function scoreOf(p){
   if(!roomState.questions || !roomState.questions.length) return 0;
   if(p.gameId !== roomState.gameId || !p.answers) return 0;
@@ -965,7 +1023,8 @@ function renderMulti(){
     const host = hostOf(list);
     html += '<p style="color:#94a3b8;margin-top:12px;line-height:1.8">每題 '+(secondsPerQ())+' 秒 · 共 10 題 · 題目全部統一<br>'
       + (iAmHost(list) ? '你是 👑 房主，人到齊就可以開始（未滿 4 人也可開始）'
-         : '等待房主 '+(host?esc(host.name):"")+' 開始競賽（未滿 4 人也可開始）') + '</p>';
+         : host ? '等待房主 '+esc(host.name)+' 開始競賽（未滿 4 人也可開始）'
+         : '正在選舉房主…') + '</p>';
     if(iAmHost(list)) html += hostSecondsHTML();
     if(iAmHost(list)) html += '<button class="ghost-btn" style="background:#059669;color:#fff;font-weight:700;font-size:18px;padding:15px 34px" onclick="hostStart()">▶ 開始競賽</button><br>';
     if(!isAdmin) html += '<button class="ghost-btn" onclick="openAdmin()">🔐 我是管理者</button>';
@@ -1121,6 +1180,8 @@ function resetRoom(){
   overrides = {};
   myAnswers = {}; myGameId = null; lastTick = null;
   publish(T_STATE, roomState, true);
+  /* 重置保留房主：不清 retained host，房主不在名單時 electHost 會自動重新選舉 */
+  if(iAmHost()) publishHostClaim();
   if(mqttClient && mqttConnected) mqttClient.publish(T_TICK, "", {retain:true,qos:1}); /* 清除 retained tick */
   publish(T_OVERRIDES, overrides, true);
   publishPresence();
@@ -1129,7 +1190,7 @@ function resetRoom(){
 function adminStart(){ startGame(); }
 function adminEnd(){ endGame(); }
 function adminReset(){ resetRoom(); }
-/* 房主免密碼開局/結束/重置（第一位玩家自動遞補，見 roster） */
+/* 房主免密碼開局/結束/重置（房主以 retained host 全域選舉，見 electHost） */
 function hostStart(){ if(iAmHost() || isAdmin) startGame(); }
 function hostEnd(){ if(iAmHost() || isAdmin) endGame(); }
 function hostReset(){ if(iAmHost() || isAdmin) resetRoom(); }
