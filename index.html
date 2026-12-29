@@ -669,6 +669,8 @@ let roomConfig = null;                    /* {salt,hash,seconds} */
 let roomState = { phase:"lobby", gameId:null, questions:[], startAt:0, seconds:10 };
 let overrides = {};
 let presences = {};                       /* id -> {name,joinedAt,lastSeen,gameId,answers} */
+let presenceOrder = {};                   /* id -> 本機首次收到 presence 的順序（房主判定用，不受各裝置時鐘差影響） */
+let presenceSeq = 0;
 let isAdmin = false;
 let multiTab = "play";
 let heartbeatTimer = null, renderTimer = null;
@@ -713,7 +715,7 @@ function leaveMulti(){
   if(mqttClient && mqttConnected){
     mqttClient.publish(T_PLAYERS+myId, "", {retain:true,qos:1}); /* 清除自己的 retained presence */
   }
-  delete presences[myId];
+  delete presences[myId]; delete presenceOrder[myId];
   if(heartbeatTimer) clearInterval(heartbeatTimer);
   if(renderTimer) clearInterval(renderTimer);
   goHome();
@@ -752,8 +754,9 @@ function connectMqtt(){
       else if(topic === T_OVERRIDES){ overrides = text ? JSON.parse(text) : {}; }
       else if(topic.startsWith(T_PLAYERS)){
         const id = topic.slice(T_PLAYERS.length);
-        if(!text) delete presences[id];
-        else { presences[id] = JSON.parse(text); presences[id]._recvAt = Date.now(); }
+        if(!text){ delete presences[id]; delete presenceOrder[id]; }
+        else { presences[id] = JSON.parse(text); presences[id]._recvAt = Date.now();
+               if(!(id in presenceOrder)) presenceOrder[id] = ++presenceSeq; }
       }
       else if(topic === T_ANSWER){
         /* 管理者彙總作答：即時更新該玩家 presence 的答案並重新計分廣播畫面 */
@@ -780,23 +783,29 @@ function publishPresence(){
 function prunePresences(){
   const now = Date.now();
   Object.keys(presences).forEach(id=>{
-    if(id!==myId && now - (presences[id]._recvAt || presences[id].lastSeen || 0) > 30000) delete presences[id];
+    if(id!==myId && now - (presences[id]._recvAt || presences[id].lastSeen || 0) > 30000){ delete presences[id]; delete presenceOrder[id]; }
   });
 }
-/* 名單與角色：依加入時間排序，未被拉入觀戰的前 4 名是玩家，其餘觀戰 */
+/* 名單與角色：依本機首次收到 presence 的順序排序（不用各裝置 joinedAt，避免時鐘差），
+   未被拉入觀戰的前 4 名是玩家，其餘觀戰；第一位玩家自動成為房主 */
 function roster(){
   prunePresences();
-  const all = Object.keys(presences).map(id=>Object.assign({id}, presences[id]))
-    .sort((a,b)=>(a.joinedAt||0)-(b.joinedAt||0));
+  const all = Object.keys(presences).map(id=>Object.assign({id, _seq:(id in presenceOrder ? presenceOrder[id] : Infinity)}, presences[id]))
+    .sort((a,b)=>(a._seq-b._seq) || ((a.joinedAt||0)-(b.joinedAt||0)) || (a.id<b.id?-1:1));
   let playerCount = 0;
   all.forEach(p=>{
     if(overrides[p.id]==="spectator") p.role = "spectator";
     else if(playerCount < 4){ p.role = "player"; playerCount++; }
     else p.role = "spectator";
     p.score = scoreOf(p);
+    p.isHost = false;
   });
+  const host = all.find(p=>p.role==="player");
+  if(host) host.isHost = true;
   return all;
 }
+function hostOf(list){ return (list||roster()).find(p=>p.role==="player") || null; }
+function iAmHost(list){ const h = hostOf(list); return !!h && h.id===myId; }
 function scoreOf(p){
   if(!roomState.questions || !roomState.questions.length) return 0;
   if(p.gameId !== roomState.gameId || !p.answers) return 0;
@@ -825,10 +834,10 @@ function setMultiTab(tab){
   renderMulti();
 }
 function renderLeaderboard(list){
-  const players = list.filter(p=>p.role==="player").slice().sort((a,b)=>b.score-a.score || (a.joinedAt-b.joinedAt));
+  const players = list.filter(p=>p.role==="player").slice().sort((a,b)=>b.score-a.score || (a._seq-b._seq));
   if(!players.length){ $("lb-list").innerHTML = '<div class="lb-empty">等待玩家加入…</div>'; return; }
   $("lb-list").innerHTML = players.map((p,i)=>
-    '<div class="lb-row'+(p.id===myId?" me":"")+'"><span>'+(i+1)+'. '+esc(p.name)+(p.id===myId?"（我）":"")+'</span><span class="score">'+p.score+' 分</span></div>'
+    '<div class="lb-row'+(p.id===myId?" me":"")+'"><span>'+(i+1)+'. '+(p.isHost?"👑 ":"")+esc(p.name)+(p.id===myId?"（我）":"")+'</span><span class="score">'+p.score+' 分</span></div>'
   ).join("");
 }
 function panelsHTML(list){
@@ -844,10 +853,21 @@ function panelsHTML(list){
       state = "第 "+(cq.idx+1)+" 題<br>"+(answered?"✅ 已作答":"⏳ 未作答");
     } else if(cq.phase==="finished" || roomState.phase==="finished") state = "競賽結束";
     else if(cq.phase==="countdown") state = "即將開始…";
-    html += '<div class="panel"><div class="pname">P'+(i+1)+' · '+esc(p.name)+(p.id===myId?"（我）":"")+'</div>'
+    html += '<div class="panel"><div class="pname">P'+(i+1)+' · '+(p.isHost?"👑 ":"")+esc(p.name)+(p.id===myId?"（我）":"")+'</div>'
       + '<div class="pscore">'+p.score+' 分</div><div class="pstate">'+state+'</div></div>';
   }
   return html + '</div>';
+}
+/* 房主（或管理者）在競賽中/結束後的控制列 */
+function hostControlsHTML(list){
+  if(!(iAmHost(list) || isAdmin)) return "";
+  if(roomState.phase==="finished" || currentQuestion().phase==="finished")
+    return '<div style="margin-top:14px"><button class="ghost-btn" style="background:#059669;color:#fff;font-weight:700" onclick="hostStart()">▶ 再來一局</button>'
+      + '<button class="ghost-btn" onclick="hostReset()">↺ 回等待室</button></div>';
+  if(roomState.phase==="playing")
+    return '<div style="margin-top:14px"><button class="ghost-btn" onclick="hostEnd()">⏹ 結束競賽</button>'
+      + '<button class="ghost-btn" onclick="hostReset()">↺ 重置回等待室</button></div>';
+  return "";
 }
 function renderMulti(){
   if(currentView!=="multi") return;
@@ -859,7 +879,7 @@ function renderMulti(){
   const conn = '<span class="status-dot'+(mqttConnected?" on":"")+'"></span>'+(mqttConnected?"已連線":"連線中…");
   let html = '<div class="room-info">'+conn+' · 房間玩家 '+list.filter(p=>p.role==="player").length+' / 4'
     + (list.some(p=>p.role==="spectator") ? ' · 觀戰 '+list.filter(p=>p.role==="spectator").length+' 人' : '')
-    + (myName ? ' · 你是'+(myRole==="player"?"玩家":"觀戰者") : '') + '</div>';
+    + (myName ? ' · 你是'+(myRole==="player"?(me&&me.isHost?"👑 房主":"玩家"):"觀戰者") : '') + '</div>';
 
   if(multiTab==="watch" || myRole==="spectator" && roomState.phase==="playing"){
     /* 1:4 觀戰畫面（觀戰者不能作答） */
@@ -870,9 +890,9 @@ function renderMulti(){
     } else if(roomState.phase==="finished" || cq.phase==="finished"){
       html += '<div class="q-meta">🏁 競賽結束</div>' + finalRankingHTML(list);
     } else {
-      html += '<div class="q-meta">👀 觀戰畫面</div><div class="word">⏳</div><p style="color:#94a3b8">等待管理者開始競賽</p>';
+      html += '<div class="q-meta">👀 觀戰畫面</div><div class="word">⏳</div><p style="color:#94a3b8">等待房主開始競賽</p>';
     }
-    html += panelsHTML(list);
+    html += panelsHTML(list) + hostControlsHTML(list);
   } else if(roomState.phase==="playing" && cq.phase==="countdown"){
     html += '<div class="q-meta">競賽即將開始</div><div class="word">'+Math.ceil(cq.leftMs/1000)+'</div><p style="color:#94a3b8">準備好！共 10 題，每題 '+(roomState.seconds||10)+' 秒</p>';
   } else if(roomState.phase==="playing" && cq.phase==="playing"){
@@ -884,10 +904,11 @@ function renderMulti(){
       + '<div class="yn"><button class="yes" '+(answered?"disabled":"")+' onclick="answerMulti(true)">是</button>'
       + '<button class="no" '+(answered?"disabled":"")+' onclick="answerMulti(false)">否</button></div>'
       + '<div class="feedback info">'+(answered?"已作答，等待下一題…":"")+'</div>'
-      + '<div class="my-score">目前分數 <b>'+(me?me.score:0)+'</b> 分</div>';
+      + '<div class="my-score">目前分數 <b>'+(me?me.score:0)+'</b> 分</div>' + hostControlsHTML(list);
   } else if(roomState.phase==="finished" || cq.phase==="finished"){
     html += '<div class="q-meta">🏁 競賽結束</div>' + finalRankingHTML(list) + panelsHTML(list)
-      + '<p style="color:#94a3b8;margin-top:14px">等待管理者重置或開始下一局</p>';
+      + ((iAmHost(list)||isAdmin) ? hostControlsHTML(list)
+         : '<p style="color:#94a3b8;margin-top:14px">等待房主開始下一局或回等待室</p>');
   } else {
     /* 大廳 */
     const players = list.filter(p=>p.role==="player");
@@ -896,17 +917,21 @@ function renderMulti(){
     for(let i=0;i<4;i++){
       const p = players[i];
       html += p
-        ? '<div class="slot filled"><div class="pname">P'+(i+1)+' · '+esc(p.name)+(p.id===myId?"（我）":"")+'</div><div class="prole">玩家</div></div>'
+        ? '<div class="slot filled"><div class="pname">P'+(i+1)+' · '+(p.isHost?"👑 ":"")+esc(p.name)+(p.id===myId?"（我）":"")+'</div><div class="prole">'+(p.isHost?"房主":"玩家")+'</div></div>'
         : '<div class="slot"><div class="pname" style="color:#475569">P'+(i+1)+'</div><div class="prole">等待加入…</div></div>';
     }
     html += '</div>';
     if(spectators.length) html += '<p style="color:#94a3b8;font-size:14px">👀 觀戰者：'+spectators.map(p=>esc(p.name)).join("、")+'</p>';
-    html += '<p style="color:#94a3b8;margin-top:12px;line-height:1.8">每題 '+(secondsPerQ())+' 秒 · 共 10 題 · 題目全部統一<br>等待管理者開始競賽（未滿 4 人也可開始）</p>';
+    const host = hostOf(list);
+    html += '<p style="color:#94a3b8;margin-top:12px;line-height:1.8">每題 '+(secondsPerQ())+' 秒 · 共 10 題 · 題目全部統一<br>'
+      + (iAmHost(list) ? '你是 👑 房主，人到齊就可以開始（未滿 4 人也可開始）'
+         : '等待房主 '+(host?esc(host.name):"")+' 開始競賽（未滿 4 人也可開始）') + '</p>';
+    if(iAmHost(list)) html += '<button class="ghost-btn" style="background:#059669;color:#fff;font-weight:700;font-size:18px;padding:15px 34px" onclick="hostStart()">▶ 開始競賽</button><br>';
     if(!isAdmin) html += '<button class="ghost-btn" onclick="openAdmin()">🔐 我是管理者</button>';
   }
   /* 避免每 200ms 整段重繪造成按鈕閃爍：只在結構改變時重繪，倒數另外更新 */
   const key = [multiTab,myRole,roomState.phase,roomState.gameId,cq.phase,cq.idx,
-    list.map(p=>p.id+p.name+p.role+p.score+JSON.stringify(p.answers||{})).join("|"),
+    list.map(p=>p.id+p.name+p.role+(p.isHost?"H":"")+p.score+JSON.stringify(p.answers||{})).join("|"),
     cq.idx in myAnswers, mqttConnected, isAdmin].join("#");
   if(key !== lastRenderedKey){
     lastRenderedKey = key;
@@ -916,11 +941,11 @@ function renderMulti(){
   if(cq.phase==="playing") updateTimerUI("multi", cq.leftMs, roomState.seconds||10);
 }
 function finalRankingHTML(list){
-  const players = list.filter(p=>p.role==="player").slice().sort((a,b)=>b.score-a.score || (a.joinedAt-b.joinedAt));
+  const players = list.filter(p=>p.role==="player").slice().sort((a,b)=>b.score-a.score || (a._seq-b._seq));
   if(!players.length) return "";
   const medals = ["🥇","🥈","🥉","4️⃣"];
   return '<div class="result-list" style="font-family:inherit">'+players.map((p,i)=>
-    '<div>'+medals[i]+' <b>'+esc(p.name)+'</b>'+(p.id===myId?"（我）":"")+' — '+p.score+' 分</div>').join("")+'</div>';
+    '<div>'+medals[i]+' '+(p.isHost?"👑 ":"")+'<b>'+esc(p.name)+'</b>'+(p.id===myId?"（我）":"")+' — '+p.score+' 分</div>').join("")+'</div>';
 }
 function answerMulti(ans){
   const cq = currentQuestion();
@@ -1003,7 +1028,8 @@ function adminSetSeconds(){
   lastRenderedKey = ""; renderMulti();
   alert("已設定每題 "+v+" 秒（下一局生效）");
 }
-function adminStart(){
+/* 開局/結束/重置共用邏輯：管理者與房主都走這套 */
+function startGame(){
   const players = roster().filter(p=>p.role==="player");
   if(!players.length){ alert("目前沒有玩家，先等玩家加入再開始"); return; }
   const state = {
@@ -1018,12 +1044,12 @@ function adminStart(){
   publishPresence();
   lastRenderedKey = ""; renderMulti();
 }
-function adminEnd(){
+function endGame(){
   roomState = Object.assign({}, roomState, {phase:"finished"});
   publish(T_STATE, roomState, true);
   lastRenderedKey = ""; renderMulti();
 }
-function adminReset(){
+function resetRoom(){
   roomState = {phase:"lobby", gameId:null, questions:[], startAt:0, seconds:secondsPerQ()};
   overrides = {};
   myAnswers = {}; myGameId = null;
@@ -1032,6 +1058,13 @@ function adminReset(){
   publishPresence();
   lastRenderedKey = ""; renderMulti();
 }
+function adminStart(){ startGame(); }
+function adminEnd(){ endGame(); }
+function adminReset(){ resetRoom(); }
+/* 房主免密碼開局/結束/重置（第一位玩家自動遞補，見 roster） */
+function hostStart(){ if(iAmHost() || isAdmin) startGame(); }
+function hostEnd(){ if(iAmHost() || isAdmin) endGame(); }
+function hostReset(){ if(iAmHost() || isAdmin) resetRoom(); }
 function adminSetRole(id, role){
   if(role) overrides[id] = role; else delete overrides[id];
   publish(T_OVERRIDES, overrides, true);
