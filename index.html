@@ -39,7 +39,7 @@ h1 .c{color:#38bdf8}
 .game-layout{display:flex;gap:14px;align-items:flex-start}
 .leaderboard{width:170px;flex-shrink:0;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:14px}
 .leaderboard h3{font-size:16px;margin-bottom:10px;color:#fbbf24}
-.lb-row{display:flex;justify-content:space-between;gap:6px;padding:7px 8px;border-radius:8px;font-size:14px;word-break:break-all}
+.lb-row{will-change:transform;display:flex;justify-content:space-between;gap:6px;padding:7px 8px;border-radius:8px;font-size:14px;word-break:break-all}
 .lb-row.me{background:#0c4a6e}
 .lb-row .score{font-weight:800;color:#38bdf8;white-space:nowrap}
 .lb-empty{color:#64748b;font-size:13px;line-height:1.6}
@@ -139,7 +139,7 @@ footer{text-align:center;color:#475569;font-size:13px;padding:28px 0 10px;line-h
     <div class="card">
       <div class="icon">⚔️</div>
       <h2>多人 PK</h2>
-      <p>最多 4 人同房競賽，題目全部統一，即時排行榜，管理者控制開始。</p>
+      <p>最多 4 人同房搶答，不限時，第一個答對才換題，即時排行榜與觀戰牆。</p>
       <img class="qr-img" alt="多人 PK QR code" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZoAAAGaAQAAAAAefbjOAAADAElEQVR4nO2czW3jMBBG36wI+EgDKSClUB2kpG1NKsUdkMcAFGYPQ8paZC9ZJ7JjDQ9yJOrBJEzMzzdkRPl0m399ngGHHHLIIYcccug5IWktwNwvMhYRGVkESn9hvMvwHNoRCvaRJoDyAsSMwCIKiswyKDBUAGTv4Tl0N6g0AyC/M+gUbQWgU3/RLMi9hufQ/aBZAqTLSUXObYHI+C3f5NBPgRaRMb6LTkWE+bzIt32TQw8IdU8QFSgAMQPljMBQJU0tetgqWQ8+J4e+AJpFROQMpEtARgYlZYASABZLNe41PIf2g9C/G0RV1dw62u3fbXrwOTl0O2Tag0hANYNZi/m8iOol0PUIzzWOAG1NwRRVdWLo1gKAWCFl0IlBSW4jnh1qXmOK1cyD/eaqdbNU7JLy+vKDz8mhr4BKQMbYLIOMJdgFiojJVPP5jsNzaDdoNQXV/IJO9qzS7cZgvc1QuI14dqitiOYS6rYn6TaEMGXbV8TTQ5Y/WFWr/bUEpbxUYFAhtg4hrjLVg8/JoVugHixCNwAMPZTUuql0kfLgesQBoI9xhClUw6pV9TgiqccRR4A2NqJFChnAtIdKXyquRxwG6pGlroshVq5RJKwVDtcjjgFtvEYXLnuGYQ4DaL1uIw4Brdnn0MPL3IIJsxaa1y1Vnn0eAmrVq/m1IkkXu5WUl6BWCI81QDkp89ugvs/y+aGNQnW9tQrHxk10d+JxxLEgCyVLMJOhmpe+q87KHCf9B7Tf8BzaBdrGEa32ud2G3a0FrkccBVpVbMs1NnsqW8wQlbbZ0pTtfYfn0J2g65kunUqwbZekPKhI9xrAenzjR8zJoZug1ONJkdfrPpn3vhhitf0RMt5neA7tD/UzXaS8CLCITuXU6hqziFz17B8zJ4e+BuopRXMYLNKCyoufBD4CFD48ie9CupyU+S23R7OAzq/rIZ4Hn5NDt0BrpatVvnvO2epbXZxaE1TPPp8d6pUua60G3tbGuj+7veea5REg8f9M5pBDDjnkkEMO/Sf0B7j7aOqBNTi4AAAAAElFTkSuQmCC">
       <button class="btn-multi" onclick="enterMulti()">進入多人 PK</button>
     </div>
@@ -153,8 +153,8 @@ footer{text-align:center;color:#475569;font-size:13px;padding:28px 0 10px;line-h
   </div>
   <div class="rules">
     <b>遊戲規則</b><br>
-    共 10 題，每題限時倒數（預設 10 秒，管理者可調整），每題重新倒數。<br>
-    答對 <b>+1 分</b>、答錯 <b>-1 分</b>、逾時未答 <b>0 分</b>，分數可以是負數。
+    🎯 單人練習：共 10 題限時判斷，起始 <b>3 分</b>，答對 <b>+1</b>、答錯 <b>-1</b>、時間到未答 <b>-1</b>。<br>
+    ⚔️ 多人 PK：共 10 題<b>不限時搶答</b>，起始 <b>3 分</b>，第一個答對 <b>+1</b> 並換下一題；答錯 <b>-1</b> 且本題鎖定，其他人繼續搶答；沒按分數不變。
   </div>
 </section>
 
@@ -265,7 +265,7 @@ for (const auto&amp; x : arr) { /* 不複製 */ }</pre>
   <div class="trap-grid" id="trap-list"></div>
 </section>
 
-<footer>C關鍵字知否 · 答對 +1 / 答錯 -1 / 逾時 0 分 · v11</footer>
+<footer>C關鍵字知否 · 單人限時 / 多人不限時搶答 · 起始 3 分 · v12</footer>
 </div>
 
 <!-- 取名框 -->
@@ -546,7 +546,7 @@ function renderSoloIdle(){
 }
 function startSolo(){
   showView("solo");
-  solo = { qs: makeQuestions(), idx:0, score:0, results:[], seconds: secondsPerQ(), deadline:0, answered:false };
+  solo = { qs: makeQuestions(), idx:0, score:3, results:[], seconds: secondsPerQ(), deadline:0, answered:false };
   nextSoloQ();
 }
 function secondsPerQ(){ return (roomConfig && roomConfig.seconds) || 10; }
@@ -561,8 +561,8 @@ function nextSoloQ(){
     updateTimerUI("solo", left, solo.seconds);
     if(left<=0 && !solo.answered){
       solo.answered = true; stopSoloTimer();
-      solo.results.push({word:solo.qs[solo.idx].word,isKw:solo.qs[solo.idx].isKw,my:null,delta:0});
-      renderSoloQ("⏰ 時間到！這題 0 分。正確答案：「"+solo.qs[solo.idx].word+"」"+(solo.qs[solo.idx].isKw?"是":"不是")+" C 關鍵字。"+wordNote(solo.qs[solo.idx].word),"info");
+      solo.score -= 1; solo.results.push({word:solo.qs[solo.idx].word,isKw:solo.qs[solo.idx].isKw,my:null,delta:-1});
+      renderSoloQ("⏰ 時間到！未答 -1 分。正確答案：「"+solo.qs[solo.idx].word+"」"+(solo.qs[solo.idx].isKw?"是":"不是")+" C 關鍵字。"+wordNote(solo.qs[solo.idx].word),"info");
       setTimeout(()=>{ solo.idx++; nextSoloQ(); },1600);
     }
   },100);
@@ -663,21 +663,20 @@ const T_STATE  = PREFIX+"state";         /* retained: 房間狀態（管理者�
 const T_OVERRIDES = PREFIX+"overrides";  /* retained: {playerId:"spectator"} */
 const T_PLAYERS = PREFIX+"players/";     /* retained per player: players/<id> */
 const T_ANSWER = PREFIX+"answer";        /* 作答廣播（管理者彙總） */
-const T_TICK   = PREFIX+"tick";          /* retained: 房主每秒發布的權威進度 {gameId,idx,leftMs,phase,from} */
 const T_HOST   = PREFIX+"host";          /* retained: 先到先得的房主登記 {hostId}，第一個進房間的人登記，後加入者尊重不搶 */
 
 let mqttClient = null, mqttConnected = false;
 let roomConfig = null;                    /* {salt,hash,seconds} */
 let configReceived = false;               /* 已收到 retained config（避免房主改秒數時覆寫管理者密碼） */
 let configWaitTimer = null;               /* 連線訂閱後等 retained config 的計時器 */
-let roomState = { phase:"lobby", gameId:null, questions:[], startAt:0, seconds:10 };
+let roomState = { phase:"lobby", gameId:null, questions:[], idx:0, scores:{}, locked:[], playerIds:[], adjudicatorId:null, lastEvent:null };
 let overrides = {};
 let presences = {};                       /* id -> {name,joinedAt,lastSeen,gameId,answers} */
 let presenceOrder = {};                   /* id -> 本機首次收到 presence 的順序（僅供排序參考，房主判定不用） */
 let presenceSeq = 0;
 let isAdmin = false;
 let multiTab = "play";
-let heartbeatTimer = null, renderTimer = null, tickTimer = null, hostTimer = null;
+let heartbeatTimer = null, renderTimer = null, hostTimer = null;
 let registeredHostId = null;             /* retained host 登記的房主 id（收到 retained 回來才算數） */
 let hostReceived = false;                /* 是否已收到 retained host（或確認不存在） */
 let hostWaitUntil = 0;                   /* 連線後先等 retained host 送達，過了這時刻才可登記，避免搶房主 */
@@ -686,43 +685,9 @@ let joinedAt = Date.now();
 let myAnswers = {};                       /* 本局作答 {qIdx:bool} */
 let myGameId = null;
 let lastRenderedKey = "";
-let localStartAt = null;                  /* 本機推算的競賽開始時刻（不信任跨裝置時鐘） */
-let anchoredGameId = null;                /* localStartAt 對應的 gameId */
-function anchorLocalStart(state){
-  if(!state || state.phase!=="playing" || !state.gameId){ localStartAt=null; anchoredGameId=null; return; }
-  if(anchoredGameId === state.gameId && localStartAt !== null) return; /* 同局重送 retained 不重新錨定 */
-  const receivedAt = Date.now();
-  const delay = (state.startAt||0) - receivedAt;
-  /* startAt 在未來：倒數最多 3 秒（時鐘誤差不會卡住）；在過去：中途加入，用 startAt 推算進度。
-     這只是還沒收到房主 tick 前的暫時錨定，收到 tick 後以 tick 為準。 */
-  localStartAt = delay > 0 ? receivedAt + Math.min(delay, 3000) : state.startAt;
-  anchoredGameId = state.gameId;
-}
-/* 房主權威同步：tick 的 idx 直接決定題號，leftMs 是相對值（本題剩餘毫秒），
-   玩家端以「收到時刻 + leftMs」回推本機開始時刻，完全不依賴跨裝置時鐘。
-   超過 3 秒沒收到 tick（房主離線）就沿用最後錨點以本機時間繼續推算跑完。 */
-let lastTick = null;                      /* {gameId,idx,leftMs,phase,from,recvAt} */
-function applyProgress(gameId, idx, leftMs, phase, recvAt){
-  if(!gameId || roomState.gameId !== gameId) return false;
-  const sec = (roomState.seconds || 10) * 1000;
-  const n = roomState.questions ? roomState.questions.length : 0;
-  if(phase === "countdown") localStartAt = recvAt + Math.max(0, leftMs||0);
-  else if(phase === "finished") localStartAt = recvAt + Math.max(0, leftMs||0) - n*sec;
-  else localStartAt = recvAt + Math.max(0, leftMs||0) - (idx+1)*sec;
-  anchoredGameId = gameId;
-  return true;
-}
-function onTick(t){
-  if(!t || !t.gameId || t.from === myId) return;   /* 房主不吃自己的 tick，避免延遲累積漂移 */
-  t.recvAt = Date.now();
-  lastTick = t;
-  applyProgress(t.gameId, t.idx, t.leftMs, t.phase, t.recvAt);
-}
-function publishTick(){
-  if(roomState.phase !== "playing" || !roomState.gameId) return;
-  const cq = currentQuestion();
-  publish(T_TICK, {gameId:roomState.gameId, idx:cq.idx, leftMs:Math.round(cq.leftMs), phase:cq.phase, from:myId}, true);
-}
+let myFeedback = "";                     /* 本機作答即時回饋文字 */
+let myFeedbackCls = "";
+let myLockedQ = -1;                      /* 本機已答錯鎖定的題號（等房主 state 同步） */
 
 async function sha256(text){
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -743,9 +708,6 @@ function joinMulti(){
   heartbeatTimer = setInterval(()=>{ publishPresence(); prunePresences(); }, 8000);
   if(renderTimer) clearInterval(renderTimer);
   renderTimer = setInterval(()=>{ if(currentView==="multi") renderMulti(); }, 200);
-  if(tickTimer) clearInterval(tickTimer);
-  /* 只有房主每秒發布權威 tick（管理者非房主時不發，避免雙寫） */
-  tickTimer = setInterval(()=>{ if(mqttConnected && iAmHost()) publishTick(); }, 1000);
   if(!hostReceived) hostWaitUntil = Math.max(hostWaitUntil, Date.now()+1500);
   if(hostTimer) clearInterval(hostTimer);
   hostTimer = setInterval(maybeRegisterHost, 1000); /* 房主登記/遞補檢查 */
@@ -761,7 +723,6 @@ function leaveMulti(){
   delete presences[myId]; delete presenceOrder[myId];
   if(heartbeatTimer) clearInterval(heartbeatTimer);
   if(renderTimer) clearInterval(renderTimer);
-  if(tickTimer) clearInterval(tickTimer);
   if(hostTimer) clearInterval(hostTimer);
   goHome();
 }
@@ -782,7 +743,7 @@ function connectMqtt(){
   });
   mqttClient.on("connect", ()=>{
     mqttConnected = true;
-    mqttClient.subscribe([T_CONFIG, T_STATE, T_TICK, T_HOST, T_OVERRIDES, T_PLAYERS+"+", T_ANSWER], {qos:1});
+    mqttClient.subscribe([T_CONFIG, T_STATE, T_HOST, T_OVERRIDES, T_PLAYERS+"+", T_ANSWER], {qos:1});
     /* 先等 retained host 送達（約 1.5 秒）再判斷是否需要登記房主，避免新加入者搶走既有房主 */
     hostWaitUntil = Date.now()+1500;
     /* broker 上若從未有人設定過密碼/秒數，就沒有 retained config 可收；
@@ -804,20 +765,11 @@ function connectMqtt(){
     try{
       if(topic === T_CONFIG){ roomConfig = text ? JSON.parse(text) : null; configReceived = true; }
       else if(topic === T_STATE){
-        const prevGame = roomState.gameId;
-        roomState = text ? JSON.parse(text) : {phase:"lobby",gameId:null,questions:[],startAt:0,seconds:10};
-        anchorLocalStart(roomState);
-        /* 中途加入/重新整理：優先用 retained tick 落到正確題號，沒有 tick 才用 state.progress */
-        if(roomState.gameId && roomState.gameId !== prevGame){
-          if(lastTick && lastTick.gameId === roomState.gameId && lastTick.from !== myId)
-            applyProgress(lastTick.gameId, lastTick.idx, lastTick.leftMs, lastTick.phase, lastTick.recvAt);
-          else if(roomState.progress)
-            applyProgress(roomState.gameId, roomState.progress.idx, roomState.progress.leftMs, roomState.progress.phase, Date.now());
-        }
-        if(roomState.gameId !== prevGame){ myAnswers = {}; myGameId = roomState.gameId; }
-        if(roomState.gameId && roomState.gameId !== myGameId){ myAnswers={}; myGameId=roomState.gameId; }
+        const prevGame = roomState.gameId, prevIdx = roomState.idx;
+        roomState = text ? JSON.parse(text) : {phase:"lobby",gameId:null,questions:[],idx:0,scores:{},locked:[],playerIds:[],adjudicatorId:null,lastEvent:null};
+        if(roomState.gameId !== prevGame){ myAnswers = {}; myGameId = roomState.gameId; myFeedback=""; myLockedQ=-1; }
+        else if(roomState.idx !== prevIdx){ myLockedQ = -1; }
       }
-      else if(topic === T_TICK){ if(text) onTick(JSON.parse(text)); }
       else if(topic === T_HOST){
         registeredHostId = text ? (JSON.parse(text).hostId || null) : null;
         hostReceived = true;
@@ -830,13 +782,9 @@ function connectMqtt(){
                if(!(id in presenceOrder)) presenceOrder[id] = ++presenceSeq; }
       }
       else if(topic === T_ANSWER){
-        /* 管理者彙總作答：即時更新該玩家 presence 的答案並重新計分廣播畫面 */
+        /* 搶答作答事件：只有裁判（房主，房主不在時為開局者）判定先後並廣播新 state */
         const a = JSON.parse(text);
-        if(presences[a.playerId] && a.gameId === roomState.gameId){
-          presences[a.playerId].gameId = a.gameId;
-          presences[a.playerId].answers = presences[a.playerId].answers || {};
-          if(!(a.qIdx in presences[a.playerId].answers)) presences[a.playerId].answers[a.qIdx] = a.answer;
-        }
+        adjudicateAnswer(a);
       }
     }catch(e){ /* 忽略壞訊息 */ }
     maybeRegisterHost();
@@ -917,24 +865,18 @@ function maybeRegisterHost(){
   publish(T_HOST, {hostId:myId}, true);
 }
 function scoreOf(p){
-  if(!roomState.questions || !roomState.questions.length) return 0;
-  if(p.gameId !== roomState.gameId || !p.answers) return 0;
-  let s = 0;
-  Object.keys(p.answers).forEach(k=>{
-    const q = roomState.questions[Number(k)];
-    if(q) s += (p.answers[k] === q.isKw) ? 1 : -1;
-  });
-  return s;
+  if(roomState.scores && p.id in roomState.scores) return roomState.scores[p.id];
+  return 3; /* 起始分數 3 分 */
 }
 function currentQuestion(){
-  if(roomState.phase!=="playing" || !roomState.questions.length) return {idx:-1,leftMs:0,phase:roomState.phase};
-  const sec = roomState.seconds || 10;
-  if(localStartAt === null || anchoredGameId !== roomState.gameId) anchorLocalStart(roomState);
-  const elapsed = Date.now() - localStartAt;
-  if(elapsed < 0) return {idx:-1,leftMs:-elapsed,phase:"countdown"};
-  const idx = Math.floor(elapsed/(sec*1000));
-  if(idx >= roomState.questions.length) return {idx:roomState.questions.length,leftMs:0,phase:"finished"};
-  return {idx, leftMs:(idx+1)*sec*1000-elapsed, phase:"playing"};
+  if(roomState.phase==="finished") return {idx:(roomState.questions||[]).length, phase:"finished"};
+  if(roomState.phase!=="playing" || !roomState.questions || !roomState.questions.length)
+    return {idx:-1, phase:roomState.phase};
+  if(roomState.idx >= roomState.questions.length) return {idx:roomState.questions.length, phase:"finished"};
+  return {idx:roomState.idx||0, phase:"playing"};
+}
+function isLocked(id){
+  return (roomState.locked||[]).includes(id) || (id===myId && myLockedQ===roomState.idx);
 }
 function setMultiTab(tab){
   multiTab = tab;
@@ -945,14 +887,27 @@ function setMultiTab(tab){
 }
 let lastLbKey = "";
 function renderLeaderboard(list){
-  const players = list.filter(p=>p.role==="player").slice().sort((a,b)=>b.score-a.score || (a._seq-b._seq));
-  const lbKey = players.map(p=>p.id+p.name+p.score+(p.isHost?"H":"")).join("|");
-  if(lbKey === lastLbKey) return; /* 內容沒變不重繪，避免干擾點擊 */
+  const players = list.filter(p=>p.role==="player").slice().sort((a,b)=>b.score-a.score || byJoinedAt(a,b));
+  const lbKey = players.map(p=>p.id+p.name+p.score+(p.isHost?"H":"")+(isLocked(p.id)?"L":"")).join("|");
+  if(lbKey === lastLbKey) return;
   lastLbKey = lbKey;
-  if(!players.length){ $("lb-list").innerHTML = '<div class="lb-empty">等待玩家加入…</div>'; return; }
-  $("lb-list").innerHTML = players.map((p,i)=>
-    '<div class="lb-row'+(p.id===myId?" me":"")+'"><span>'+(i+1)+'. '+(p.isHost?"👑 ":"")+esc(p.name)+(p.id===myId?"（我）":"")+'</span><span class="score">'+p.score+' 分</span></div>'
+  const box = $("lb-list");
+  if(!players.length){ box.innerHTML = '<div class="lb-empty">等待玩家加入…</div>'; return; }
+  /* FLIP 名次即時移動動畫：先記舊位置，重繪後從舊位置滑到新位置 */
+  const oldPos = {};
+  box.querySelectorAll(".lb-row").forEach(el=>{ oldPos[el.dataset.id] = el.getBoundingClientRect().top; });
+  box.innerHTML = players.map((p,i)=>
+    '<div class="lb-row'+(p.id===myId?" me":"")+'" data-id="'+p.id+'"><span>'+(i+1)+'. '+(p.isHost?"👑 ":"")+esc(p.name)+(p.id===myId?"（我）":"")+(isLocked(p.id)?" 🔒":"")+'</span><span class="score">'+p.score+' 分</span></div>'
   ).join("");
+  box.querySelectorAll(".lb-row").forEach(el=>{
+    const oldTop = oldPos[el.dataset.id];
+    if(oldTop === undefined) return;
+    const dy = oldTop - el.getBoundingClientRect().top;
+    if(!dy) return;
+    el.style.transform = "translateY("+dy+"px)";
+    el.style.transition = "none";
+    requestAnimationFrame(()=>{ el.style.transition = "transform .45s ease"; el.style.transform = ""; });
+  });
 }
 function panelsHTML(list){
   const players = list.filter(p=>p.role==="player");
@@ -963,10 +918,8 @@ function panelsHTML(list){
     if(!p){ html += '<div class="panel empty">P'+(i+1)+' 等待玩家</div>'; continue; }
     let state = "等待開始";
     if(cq.phase==="playing"){
-      const answered = p.gameId===roomState.gameId && p.answers && (cq.idx in p.answers);
-      state = "第 "+(cq.idx+1)+" 題<br>"+(answered?"✅ 已作答":"⏳ 未作答");
+      state = "第 "+(cq.idx+1)+" 題<br>"+(isLocked(p.id)?"❌ 答錯鎖定":"⚡ 搶答中");
     } else if(cq.phase==="finished" || roomState.phase==="finished") state = "競賽結束";
-    else if(cq.phase==="countdown") state = "即將開始…";
     html += '<div class="panel"><div class="pname">P'+(i+1)+' · '+(p.isHost?"👑 ":"")+esc(p.name)+(p.id===myId?"（我）":"")+'</div>'
       + '<div class="pscore">'+p.score+' 分</div><div class="pstate">'+state+'</div></div>';
   }
@@ -976,7 +929,7 @@ function panelsHTML(list){
 function hostControlsHTML(list){
   if(!(iAmHost(list) || isAdmin)) return "";
   if(roomState.phase==="finished" || currentQuestion().phase==="finished")
-    return hostSecondsHTML() + '<div style="margin-top:14px"><button class="ghost-btn" style="background:#059669;color:#fff;font-weight:700" onclick="hostStart()">▶ 再來一局</button>'
+    return '<div style="margin-top:14px"><button class="ghost-btn" style="background:#059669;color:#fff;font-weight:700" onclick="hostStart()">▶ 再來一局</button>'
       + '<button class="ghost-btn" onclick="hostReset()">↺ 回等待室</button></div>';
   if(roomState.phase==="playing")
     return '<div style="margin-top:14px"><button class="ghost-btn" onclick="hostEnd()">⏹ 結束競賽</button>'
@@ -999,26 +952,26 @@ function renderMulti(){
     /* 1:4 觀戰畫面（觀戰者不能作答） */
     if(cq.phase==="playing"){
       const q = roomState.questions[cq.idx];
-      html += '<div class="q-meta">👀 觀戰中 · 第 '+(cq.idx+1)+' / 10 題</div>' + timerHTML("multi")
-        + '<div class="word">'+esc(q.word)+'</div>';
+      html += '<div class="q-meta">👀 觀戰牆 · 第 '+(cq.idx+1)+' / 10 題 · 不限時搶答</div>'
+        + '<div class="word">'+esc(q.word)+'</div>'
+        + '<div class="feedback info">'+esc(lastEventText(list))+'</div>';
     } else if(roomState.phase==="finished" || cq.phase==="finished"){
       html += '<div class="q-meta">🏁 競賽結束</div>' + finalRankingHTML(list);
     } else {
       html += '<div class="q-meta">👀 觀戰畫面</div><div class="word">⏳</div><p style="color:#94a3b8">等待房主開始競賽</p>';
     }
     html += panelsHTML(list) + hostControlsHTML(list);
-  } else if(roomState.phase==="playing" && cq.phase==="countdown"){
-    html += '<div class="q-meta">競賽即將開始</div><div class="word">'+Math.ceil(cq.leftMs/1000)+'</div><p style="color:#94a3b8">準備好！共 10 題，每題 '+(roomState.seconds||10)+' 秒</p>';
   } else if(roomState.phase==="playing" && cq.phase==="playing"){
     const q = roomState.questions[cq.idx];
-    const answered = cq.idx in myAnswers;
-    html += '<div class="q-meta">⚔️ 多人 PK · 第 '+(cq.idx+1)+' / 10 題</div>' + timerHTML("multi")
+    const locked = isLocked(myId);
+    const inGame = (roomState.playerIds||[]).includes(myId);
+    html += '<div class="q-meta">⚔️ 多人 PK 搶答 · 第 '+(cq.idx+1)+' / 10 題 · '+(mqttConnected?"🟢 MQTT 已連線":"🔴 連線中…")+'</div>'
       + '<div class="word">'+esc(q.word)+'</div>'
-      + '<div class="q-meta" style="margin-bottom:16px">這個字是 C 語言關鍵字嗎？</div>'
-      + '<div class="yn"><button class="yes" '+(answered?"disabled":"")+' onclick="answerMulti(true)">是</button>'
-      + '<button class="no" '+(answered?"disabled":"")+' onclick="answerMulti(false)">否</button></div>'
-      + '<div class="feedback info">'+(answered?"已作答，等待下一題…":"")+'</div>'
-      + '<div class="my-score">目前分數 <b>'+(me?me.score:0)+'</b> 分</div>' + hostControlsHTML(list);
+      + '<div class="q-meta" style="margin-bottom:16px">這是標準 C 語言的關鍵字嗎？不限時，等待搶答</div>'
+      + '<div class="yn"><button class="yes" '+((locked||!inGame)?"disabled":"")+' onclick="answerMulti(true)">是</button>'
+      + '<button class="no" '+((locked||!inGame)?"disabled":"")+' onclick="answerMulti(false)">否</button></div>'
+      + '<div class="feedback '+myFeedbackCls+'">'+esc(myFeedback || lastEventText(list))+'</div>'
+      + '<div class="my-score">目前分數 <b>'+(me?me.score:3)+'</b> 分</div>' + hostControlsHTML(list);
   } else if(roomState.phase==="finished" || cq.phase==="finished"){
     html += '<div class="q-meta">🏁 競賽結束</div>' + finalRankingHTML(list) + panelsHTML(list)
       + ((iAmHost(list)||isAdmin) ? hostControlsHTML(list)
@@ -1042,44 +995,90 @@ function renderMulti(){
       + '<img class="qr-img" alt="掃 QR code 加入房間" src="'+multiQr.src+'">'
       + '<div style="color:#94a3b8;font-size:14px">掃 QR code 加入房間</div></div>';
     const host = hostOf(list);
-    html += '<p style="color:#94a3b8;margin-top:12px;line-height:1.8">每題 '+(secondsPerQ())+' 秒 · 共 10 題 · 題目全部統一<br>'
+    html += '<p style="color:#94a3b8;margin-top:12px;line-height:1.8">⚡ 不限時搶答 · 共 10 題 · 起始 3 分 · 第一個答對才換題<br>'
       + (iAmHost(list) ? '你是 👑 房主，人到齊就可以開始（未滿 4 人也可開始）'
          : host ? '等待房主 '+esc(host.name)+' 開始競賽（未滿 4 人也可開始）'
          : '等待玩家加入…') + '</p>';
-    if(iAmHost(list)) html += hostSecondsHTML();
     if(iAmHost(list)) html += '<button class="ghost-btn" style="background:#059669;color:#fff;font-weight:700;font-size:18px;padding:15px 34px" onclick="hostStart()">▶ 開始競賽</button><br>';
     if(!isAdmin) html += '<button class="ghost-btn" onclick="openAdmin()">🔐 我是管理者</button>';
   }
   /* 避免每 200ms 整段重繪造成按鈕閃爍：只在結構改變時重繪，倒數另外更新 */
   const key = [multiTab,myRole,roomState.phase,roomState.gameId,cq.phase,cq.idx,
-    list.map(p=>p.id+p.name+p.role+(p.isHost?"H":"")+p.score+JSON.stringify(p.answers||{})).join("|"),
-    cq.idx in myAnswers, mqttConnected, isAdmin, secondsPerQ()].join("#");
+    list.map(p=>p.id+p.name+p.role+(p.isHost?"H":"")+p.score+(isLocked(p.id)?"L":"")).join("|"),
+    myFeedback, mqttConnected, isAdmin].join("#");
   if(key !== lastRenderedKey){
     lastRenderedKey = key;
     $("multi-area").innerHTML = html;
     renderAdmin(list);
   }
-  if(cq.phase==="playing") updateTimerUI("multi", cq.leftMs, roomState.seconds||10);
 }
 function finalRankingHTML(list){
-  const players = list.filter(p=>p.role==="player").slice().sort((a,b)=>b.score-a.score || (a._seq-b._seq));
+  const players = list.filter(p=>p.role==="player").slice().sort((a,b)=>b.score-a.score || byJoinedAt(a,b));
   if(!players.length) return "";
   const medals = ["🥇","🥈","🥉","4️⃣"];
   return '<div class="result-list" style="font-family:inherit">'+players.map((p,i)=>
     '<div>'+medals[i]+' '+(p.isHost?"👑 ":"")+'<b>'+esc(p.name)+'</b>'+(p.id===myId?"（我）":"")+' — '+p.score+' 分</div>').join("")+'</div>';
 }
+function lastEventText(list){
+  const ev = roomState.lastEvent;
+  if(!ev) return "";
+  const p = (list||roster()).find(x=>x.id===ev.playerId);
+  const name = p ? p.name : "玩家";
+  if(ev.type==="correct") return "✅ "+name+" 最先答對 +1，本題結束！";
+  if(ev.type==="wrong") return "❌ "+name+" 答錯 -1，本題鎖定，其他人繼續搶答";
+  if(ev.type==="allwrong") return "💥 全員答錯，換下一題";
+  return "";
+}
+/* 搶答作答：立即給本機回饋，事件廣播給裁判判定先後 */
 function answerMulti(ans){
   const cq = currentQuestion();
   if(cq.phase!=="playing") return;
   const me = roster().find(p=>p.id===myId);
   if(!me || me.role!=="player") return;          /* 觀戰者不能作答 */
-  if(cq.idx in myAnswers) return;
-  myAnswers[cq.idx] = ans;
-  myGameId = roomState.gameId;
-  publish(T_ANSWER, {playerId:myId, gameId:roomState.gameId, qIdx:cq.idx, answer:ans, at:Date.now()}, false);
-  publishPresence();                              /* retained 保存，斷線重連可恢復 */
+  if(!(roomState.playerIds||[]).includes(myId)) return;
+  if(isLocked(myId)) return;
+  const q = roomState.questions[cq.idx];
+  if(ans === q.isKw){ myFeedback = "✅ 答對了！等待確認…"; myFeedbackCls = "ok"; }
+  else { myFeedback = "❌ 答錯 -1，本題鎖定，等其他人搶答"; myFeedbackCls = "bad"; myLockedQ = cq.idx; }
+  const ev = {playerId:myId, gameId:roomState.gameId, qIdx:cq.idx, answer:ans, at:Date.now()};
+  if(roomState.adjudicatorId === myId) adjudicateAnswer(ev);   /* 自己是裁判直接判定 */
+  else publish(T_ANSWER, ev, false);
   lastRenderedKey = "";
   renderMulti();
+}
+/* 裁判判定（房主端執行，依收到順序）：最先答對 +1 換題；答錯 -1 鎖定；
+   全員鎖定換題；題號不符（本題已結束）的作答不加不扣。結果寫入 retained state 廣播。 */
+function adjudicateAnswer(a){
+  if(!a || roomState.phase!=="playing" || a.gameId !== roomState.gameId) return;
+  if(roomState.adjudicatorId !== myId) return;    /* 只有裁判判定 */
+  if(a.qIdx !== roomState.idx) return;            /* 本題已結束，競態落敗者不加不扣 */
+  if(!(roomState.playerIds||[]).includes(a.playerId)) return;
+  roomState.locked = roomState.locked || [];
+  if(roomState.locked.includes(a.playerId)) return;
+  roomState.scores = roomState.scores || {};
+  if(!(a.playerId in roomState.scores)) roomState.scores[a.playerId] = 3;
+  const q = roomState.questions[roomState.idx];
+  if(a.answer === q.isKw){
+    roomState.scores[a.playerId] += 1;
+    roomState.lastEvent = {type:"correct", playerId:a.playerId, qIdx:roomState.idx};
+    roomState.idx += 1;
+    roomState.locked = [];
+  } else {
+    roomState.scores[a.playerId] -= 1;
+    roomState.locked.push(a.playerId);
+    roomState.lastEvent = {type:"wrong", playerId:a.playerId, qIdx:roomState.idx};
+    const active = (roomState.playerIds||[]).filter(id=>presences[id] && overrides[id]!=="spectator");
+    if(active.length && active.every(id=>roomState.locked.includes(id))){
+      roomState.lastEvent = {type:"allwrong", playerId:a.playerId, qIdx:roomState.idx};
+      roomState.idx += 1;
+      roomState.locked = [];
+    }
+  }
+  if(roomState.idx >= roomState.questions.length) roomState.phase = "finished";
+  myLockedQ = -1;
+  publish(T_STATE, roomState, true);
+  lastRenderedKey = "";
+  if(currentView==="multi") renderMulti();
 }
 
 /* ============ 管理者 ============ */
@@ -1124,7 +1123,7 @@ function renderAdmin(list){
   list = list || roster();
   const sec = secondsPerQ();
   box.innerHTML = '<div class="admin-box"><h3>🔐 管理者後臺</h3>'
-    + '<div class="admin-row"><label>每題秒數</label><input type="number" id="admin-seconds" min="3" max="60" value="'+sec+'">'
+    + '<div class="admin-row"><label>單人每題秒數</label><input type="number" id="admin-seconds" min="3" max="60" value="'+sec+'">'
     + '<button class="admin-btn" onclick="adminSetSeconds()">套用秒數</button></div>'
     + '<div class="admin-row">'
     + '<button class="admin-btn start" onclick="adminStart()">▶ 開始競賽（未滿 4 人也可）</button>'
@@ -1143,8 +1142,7 @@ function renderAdmin(list){
     + panelsHTML(list)
     + '</div>';
 }
-/* 每題秒數：房主與管理者共用同一設定（retained config.seconds），後改的為準。
-   競賽進行中修改不影響本局（本局用 roomState.seconds），下一局 startGame 時讀取。 */
+/* 單人每題秒數設定（retained config.seconds），管理者後臺調整；多人搶答不限時，不受影響。 */
 function setSeconds(v){
   v = Math.max(3, Math.min(60, parseInt(v,10) || 10));
   if(!mqttConnected || !configReceived){ alert("尚未連上同步伺服器，請稍等幾秒再設定秒數"); return false; }
@@ -1155,67 +1153,41 @@ function setSeconds(v){
 }
 function adminSetSeconds(){
   const v = Math.max(3, Math.min(60, parseInt($("admin-seconds").value,10) || 10));
-  if(setSeconds(v)) alert("已設定每題 "+v+" 秒（下一局生效）");
-}
-/* 房主在等待室/結束畫面直接調整每題秒數，免進管理者後臺 */
-let lastHostAdjustAt = 0;
-function hostAdjustSeconds(delta, ev){
-  if(ev) ev.preventDefault();
-  const now = Date.now();
-  if(now - lastHostAdjustAt < 400) return; /* pointerdown 與 click 只算一次 */
-  lastHostAdjustAt = now;
-  if(!(iAmHost() || isAdmin)){ alert("目前不是房主，無法調整秒數（第一個進房間的人是房主）"); return; }
-  setSeconds(secondsPerQ() + delta);
-}
-function hostSetSecondsInput(el){
-  if(!(iAmHost() || isAdmin)){ alert("目前不是房主，無法調整秒數（第一個進房間的人是房主）"); el.value = secondsPerQ(); return; }
-  if(parseInt(el.value,10) === secondsPerQ()) return; /* onchange+onblur 只處理一次 */
-  setSeconds(el.value);
-}
-function hostSecondsHTML(){
-  const sec = secondsPerQ();
-  const inGame = roomState.phase === "playing";
-  return '<div style="margin:12px auto 4px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap">'
-    + '<span style="color:#94a3b8">👑 房主設定 · 每題秒數</span>'
-    + '<button type="button" class="ghost-btn" style="min-width:56px;min-height:52px;padding:12px 20px;font-size:24px;touch-action:manipulation;-webkit-tap-highlight-color:transparent" onpointerdown="hostAdjustSeconds(-1,event)" onclick="hostAdjustSeconds(-1,event)">−</button>'
-    + '<input type="number" inputmode="numeric" min="3" max="60" value="'+sec+'" onchange="hostSetSecondsInput(this)" onblur="hostSetSecondsInput(this)" '
-    + 'style="width:76px;min-height:52px;text-align:center;font-size:20px;padding:10px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0">'
-    + '<button type="button" class="ghost-btn" style="min-width:56px;min-height:52px;padding:12px 20px;font-size:24px;touch-action:manipulation;-webkit-tap-highlight-color:transparent" onpointerdown="hostAdjustSeconds(1,event)" onclick="hostAdjustSeconds(1,event)">＋</button>'
-    + '<span style="color:#94a3b8">秒（3–60，改了立即同步'+(inGame?"，本局不變、下一局生效":"")+'）</span></div>';
+  if(setSeconds(v)) alert("已設定單人每題 "+v+" 秒");
 }
 /* 開局/結束/重置共用邏輯：管理者與房主都走這套 */
 function startGame(){
   const players = roster().filter(p=>p.role==="player");
   if(!players.length){ alert("目前沒有玩家，先等玩家加入再開始"); return; }
+  const host = hostOf(roster());
+  const scores = {};
+  players.forEach(p=>{ scores[p.id] = 3; });      /* 起始分數 3 分 */
   const state = {
     phase:"playing",
     gameId:"g"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
     questions: makeQuestions(),
-    startAt: Date.now()+3000,
-    seconds: secondsPerQ(),
-    progress: {idx:-1, leftMs:3000, phase:"countdown"}
+    idx:0, scores:scores, locked:[],
+    playerIds: players.map(p=>p.id),
+    adjudicatorId: host ? host.id : myId,          /* 房主判定搶答先後 */
+    lastEvent:null
   };
-  roomState = state; myAnswers = {}; myGameId = state.gameId; anchorLocalStart(roomState);
+  roomState = state; myAnswers = {}; myGameId = state.gameId;
+  myFeedback = ""; myFeedbackCls = ""; myLockedQ = -1;
   publish(T_STATE, state, true);
-  if(iAmHost()) publishTick();
   publishPresence();
   lastRenderedKey = ""; renderMulti();
 }
 function endGame(){
-  roomState = Object.assign({}, roomState, {phase:"finished",
-    progress:{idx:(roomState.questions||[]).length, leftMs:0, phase:"finished"}});
+  roomState = Object.assign({}, roomState, {phase:"finished"});
   publish(T_STATE, roomState, true);
-  publish(T_TICK, {gameId:roomState.gameId, idx:roomState.progress.idx, leftMs:0, phase:"finished", from:myId}, true);
   lastRenderedKey = ""; renderMulti();
 }
 function resetRoom(){
-  roomState = {phase:"lobby", gameId:null, questions:[], startAt:0, seconds:secondsPerQ(),
-    progress:{idx:-1, leftMs:0, phase:"lobby"}};
+  roomState = {phase:"lobby", gameId:null, questions:[], idx:0, scores:{}, locked:[],
+    playerIds:[], adjudicatorId:null, lastEvent:null};
   overrides = {};
-  myAnswers = {}; myGameId = null; lastTick = null;
+  myAnswers = {}; myGameId = null; myFeedback=""; myLockedQ=-1;
   publish(T_STATE, roomState, true);
-  /* 房主是 retained 登記的，重置不影響房主；房主離開清除登記後由最早加入者遞補 */
-  if(mqttClient && mqttConnected) mqttClient.publish(T_TICK, "", {retain:true,qos:1}); /* 清除 retained tick */
   publish(T_OVERRIDES, overrides, true);
   publishPresence();
   lastRenderedKey = ""; renderMulti();
