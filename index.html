@@ -265,7 +265,7 @@ for (const auto&amp; x : arr) { /* 不複製 */ }</pre>
   <div class="trap-grid" id="trap-list"></div>
 </section>
 
-<footer>C關鍵字知否 · 答對 +1 / 答錯 -1 / 逾時 0 分 · v10</footer>
+<footer>C關鍵字知否 · 答對 +1 / 答錯 -1 / 逾時 0 分 · v11</footer>
 </div>
 
 <!-- 取名框 -->
@@ -664,7 +664,7 @@ const T_OVERRIDES = PREFIX+"overrides";  /* retained: {playerId:"spectator"} */
 const T_PLAYERS = PREFIX+"players/";     /* retained per player: players/<id> */
 const T_ANSWER = PREFIX+"answer";        /* 作答廣播（管理者彙總） */
 const T_TICK   = PREFIX+"tick";          /* retained: 房主每秒發布的權威進度 {gameId,idx,leftMs,phase,from} */
-/* 房主不再用 retained host topic 選舉（舊版相容：不再訂閱/發布 host topic，收到也不處理） */
+const T_HOST   = PREFIX+"host";          /* retained: 先到先得的房主登記 {hostId}，第一個進房間的人登記，後加入者尊重不搶 */
 
 let mqttClient = null, mqttConnected = false;
 let roomConfig = null;                    /* {salt,hash,seconds} */
@@ -677,7 +677,11 @@ let presenceOrder = {};                   /* id -> 本機首次收到 presence �
 let presenceSeq = 0;
 let isAdmin = false;
 let multiTab = "play";
-let heartbeatTimer = null, renderTimer = null, tickTimer = null;
+let heartbeatTimer = null, renderTimer = null, tickTimer = null, hostTimer = null;
+let registeredHostId = null;             /* retained host 登記的房主 id（收到 retained 回來才算數） */
+let hostReceived = false;                /* 是否已收到 retained host（或確認不存在） */
+let hostWaitUntil = 0;                   /* 連線後先等 retained host 送達，過了這時刻才可登記，避免搶房主 */
+let lastHostRegisterAt = 0;              /* 登記節流，避免重複 publish */
 let joinedAt = Date.now();
 let myAnswers = {};                       /* 本局作答 {qIdx:bool} */
 let myGameId = null;
@@ -742,21 +746,31 @@ function joinMulti(){
   if(tickTimer) clearInterval(tickTimer);
   /* 只有房主每秒發布權威 tick（管理者非房主時不發，避免雙寫） */
   tickTimer = setInterval(()=>{ if(mqttConnected && iAmHost()) publishTick(); }, 1000);
+  if(!hostReceived) hostWaitUntil = Math.max(hostWaitUntil, Date.now()+1500);
+  if(hostTimer) clearInterval(hostTimer);
+  hostTimer = setInterval(maybeRegisterHost, 1000); /* 房主登記/遞補檢查 */
+  maybeRegisterHost();
   renderMulti();
 }
 function leaveMulti(){
   if(mqttClient && mqttConnected){
+    if(registeredHostId === myId)
+      mqttClient.publish(T_HOST, "", {retain:true,qos:1}); /* 房主離開：清除登記，讓最早加入者遞補 */
     mqttClient.publish(T_PLAYERS+myId, "", {retain:true,qos:1}); /* 清除自己的 retained presence */
   }
   delete presences[myId]; delete presenceOrder[myId];
   if(heartbeatTimer) clearInterval(heartbeatTimer);
   if(renderTimer) clearInterval(renderTimer);
   if(tickTimer) clearInterval(tickTimer);
+  if(hostTimer) clearInterval(hostTimer);
   goHome();
 }
 window.addEventListener("beforeunload",()=>{
   if(mqttClient && mqttConnected && currentView==="multi"){
-    try{ mqttClient.publish(T_PLAYERS+myId, "", {retain:true,qos:0}); }catch(e){}
+    try{
+      if(registeredHostId === myId) mqttClient.publish(T_HOST, "", {retain:true,qos:0});
+      mqttClient.publish(T_PLAYERS+myId, "", {retain:true,qos:0});
+    }catch(e){}
   }
 });
 function connectMqtt(){
@@ -768,7 +782,9 @@ function connectMqtt(){
   });
   mqttClient.on("connect", ()=>{
     mqttConnected = true;
-    mqttClient.subscribe([T_CONFIG, T_STATE, T_TICK, T_OVERRIDES, T_PLAYERS+"+", T_ANSWER], {qos:1});
+    mqttClient.subscribe([T_CONFIG, T_STATE, T_TICK, T_HOST, T_OVERRIDES, T_PLAYERS+"+", T_ANSWER], {qos:1});
+    /* 先等 retained host 送達（約 1.5 秒）再判斷是否需要登記房主，避免新加入者搶走既有房主 */
+    hostWaitUntil = Date.now()+1500;
     /* broker 上若從未有人設定過密碼/秒數，就沒有 retained config 可收；
        訂閱後 2 秒還沒收到就視為 config 為空，房主才能改秒數。
        之後 retained config 若遲到，message handler 仍會正確套用。 */
@@ -802,6 +818,10 @@ function connectMqtt(){
         if(roomState.gameId && roomState.gameId !== myGameId){ myAnswers={}; myGameId=roomState.gameId; }
       }
       else if(topic === T_TICK){ if(text) onTick(JSON.parse(text)); }
+      else if(topic === T_HOST){
+        registeredHostId = text ? (JSON.parse(text).hostId || null) : null;
+        hostReceived = true;
+      }
       else if(topic === T_OVERRIDES){ overrides = text ? JSON.parse(text) : {}; }
       else if(topic.startsWith(T_PLAYERS)){
         const id = topic.slice(T_PLAYERS.length);
@@ -819,6 +839,7 @@ function connectMqtt(){
         }
       }
     }catch(e){ /* 忽略壞訊息 */ }
+    maybeRegisterHost();
     if(currentView==="multi") renderMulti();
   });
 }
@@ -837,15 +858,14 @@ function prunePresences(){
     if(id!==myId && now - (presences[id]._recvAt || presences[id].lastSeen || 0) > 30000){ delete presences[id]; delete presenceOrder[id]; }
   });
 }
-/* 名單與角色：第一個進房間的人就是房主（不用選舉）。
-   房主 = 目前玩家中 joinedAt 最早的人，同時間用 id 排序決勝；所有端拿到同一份
-   presence 資料，用同樣規則算出同一個房主。房主離開後，剩下玩家中 joinedAt
-   最早者自動變房主。
-   注意時鐘差限制：joinedAt 是各裝置自己的時間，裝置時鐘可能差數十秒，
-   若兩人加入時間接近且時鐘差很大，先後判定可能與實際順序不同；但所有端
-   判定結果一致，不會出現雙房主。presence 仍記錄本機收到順序（presenceOrder）
-   供排序參考，但房主判定以 joinedAt 為主，確保全域一致。
-   未被拉入觀戰、joinedAt 最早的前 4 名是玩家，其餘觀戰；房主排 P1。 */
+/* 名單與角色：房主是先到先得登記的（不是選舉）。
+   第一個進房間的人把自己登記到 retained host topic，之後加入的人一律尊重
+   已登記的房主、不搶——所以手機時鐘比電腦慢、joinedAt 看起來更早，也不會
+   把電腦的房主搶走。房主判定以 retained hostId 為準（hostId 在玩家名單內
+   才有效）；房主離開時清除登記，剩下玩家中 joinedAt 最早者登記遞補；
+   房主異常斷線沒清除時，等 presence 心跳逾時剔除後同樣由最早者遞補。
+   未被拉入觀戰的前 4 名是玩家（登記房主優先占玩家名額），其餘觀戰；
+   顯示排序房主 P1，其餘依 joinedAt。 */
 function byJoinedAt(a,b){
   return ((a.joinedAt||Infinity)-(b.joinedAt||Infinity)) || (a.id<b.id?-1:(a.id>b.id?1:0));
 }
@@ -853,8 +873,14 @@ function roster(){
   prunePresences();
   const all = Object.keys(presences).map(id=>Object.assign({id, _seq:(id in presenceOrder ? presenceOrder[id] : Infinity)}, presences[id]))
     .sort(byJoinedAt);
+  /* 角色分配：登記房主（未被拉入觀戰）優先是玩家，其餘依 joinedAt 取前 4 名 */
+  const ordered = all.slice().sort((a,b)=>{
+    const ah = (a.id===registeredHostId && overrides[a.id]!=="spectator") ? 0 : 1;
+    const bh = (b.id===registeredHostId && overrides[b.id]!=="spectator") ? 0 : 1;
+    return (ah-bh) || byJoinedAt(a,b);
+  });
   let playerCount = 0;
-  all.forEach(p=>{
+  ordered.forEach(p=>{
     if(overrides[p.id]==="spectator") p.role = "spectator";
     else if(playerCount < 4){ p.role = "player"; playerCount++; }
     else p.role = "spectator";
@@ -863,16 +889,33 @@ function roster(){
   });
   const host = hostOf(all);
   if(host) host.isHost = true;
-  const players = all.filter(p=>p.role==="player").sort(byJoinedAt);
-  return players.concat(all.filter(p=>p.role!=="player"));
+  const players = all.filter(p=>p.role==="player")
+    .sort((a,b)=>((b.isHost?1:0)-(a.isHost?1:0)) || byJoinedAt(a,b));
+  return players.concat(all.filter(p=>p.role!=="player").sort(byJoinedAt));
 }
-/* 房主：玩家中 joinedAt 最早者（同時間 id 決勝），沒有玩家時為 null */
+/* 房主：retained 登記的 hostId，且該玩家還在玩家名單內；否則無房主（待登記遞補） */
 function hostOf(list){
+  if(!registeredHostId) return null;
   const all = list || roster();
-  const players = all.filter(p=>p.role==="player").slice().sort(byJoinedAt);
-  return players.length ? players[0] : null;
+  return all.find(p=>p.role==="player" && p.id===registeredHostId) || null;
 }
 function iAmHost(list){ const h = hostOf(list); return !!h && h.id===myId; }
+/* 房主登記：沒有有效登記房主時，由玩家中 joinedAt 最早者把自己登記上去。
+   連線後先等 retained host 送達（hostWaitUntil）才登記，避免搶既有房主；
+   登記後不先自認房主，等 retained 回來 registeredHostId 是自己才顯示房主。
+   兩人同時進空房間同時登記時，retained 最後寫入者為房主，兩端收斂一致。 */
+function maybeRegisterHost(){
+  if(!mqttConnected || !myName || currentView!=="multi") return;
+  if(Date.now() < hostWaitUntil) return;
+  const list = roster();
+  if(hostOf(list)) return;                       /* 已有登記房主，尊重不搶 */
+  const players = list.filter(p=>p.role==="player").slice().sort(byJoinedAt);
+  if(!players.length || players[0].id !== myId) return; /* 由最早加入者登記遞補 */
+  const now = Date.now();
+  if(now - lastHostRegisterAt < 2500) return;
+  lastHostRegisterAt = now;
+  publish(T_HOST, {hostId:myId}, true);
+}
 function scoreOf(p){
   if(!roomState.questions || !roomState.questions.length) return 0;
   if(p.gameId !== roomState.gameId || !p.answers) return 0;
@@ -1171,7 +1214,7 @@ function resetRoom(){
   overrides = {};
   myAnswers = {}; myGameId = null; lastTick = null;
   publish(T_STATE, roomState, true);
-  /* 房主由 joinedAt 判定，重置不影響房主；房主離開後最早加入者自動遞補 */
+  /* 房主是 retained 登記的，重置不影響房主；房主離開清除登記後由最早加入者遞補 */
   if(mqttClient && mqttConnected) mqttClient.publish(T_TICK, "", {retain:true,qos:1}); /* 清除 retained tick */
   publish(T_OVERRIDES, overrides, true);
   publishPresence();
@@ -1180,7 +1223,7 @@ function resetRoom(){
 function adminStart(){ startGame(); }
 function adminEnd(){ endGame(); }
 function adminReset(){ resetRoom(); }
-/* 房主免密碼開局/結束/重置（房主 = 第一個進房間的人，見 hostOf） */
+/* 房主免密碼開局/結束/重置（房主 = 先到先得登記的人，見 maybeRegisterHost） */
 function hostStart(){ if(iAmHost() || isAdmin) startGame(); }
 function hostEnd(){ if(iAmHost() || isAdmin) endGame(); }
 function hostReset(){ if(iAmHost() || isAdmin) resetRoom(); }
