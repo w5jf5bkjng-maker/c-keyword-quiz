@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>C關鍵字知否</title>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh}
+button{font-family:inherit;cursor:pointer;border:none;border-radius:12px}
+input,select{font-family:inherit;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;padding:10px 12px;font-size:16px}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0 16px}
+h1{font-size:clamp(24px,6vw,40px);letter-spacing:2px}
+h1 .c{color:#38bdf8}
+.sub{color:#94a3b8;margin-top:4px;font-size:14px}
+.name-chip{background:#1e293b;color:#e2e8f0;padding:8px 14px;font-size:14px;border:1px solid #334155;white-space:nowrap}
+.name-chip b{color:#38bdf8}
+.hidden{display:none!important}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:20px}
+.card{background:#1e293b;border:1px solid #334155;border-radius:20px;padding:28px 22px;text-align:center}
+.card .icon{font-size:44px}
+.card h2{margin:12px 0 8px;font-size:24px}
+.card p{color:#94a3b8;font-size:14px;line-height:1.6;min-height:44px}
+.card button{margin-top:16px;width:100%;padding:14px;font-size:18px;font-weight:700;color:#fff}
+.btn-solo{background:#0284c7}.btn-multi{background:#dc2626}.btn-guide{background:#059669}
+.rules{margin-top:24px;background:#111c33;border:1px solid #1e3a5f;border-radius:16px;padding:18px;line-height:1.9;font-size:15px}
+.rules b{color:#38bdf8}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px}
+.back-btn{background:#1e293b;color:#e2e8f0;padding:9px 16px;border:1px solid #334155;font-size:15px}
+.modal-bg{position:fixed;inset:0;background:rgba(2,6,23,.85);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal{background:#1e293b;border:1px solid #334155;border-radius:20px;padding:28px;width:100%;max-width:380px;position:relative}
+.modal h2{margin-bottom:16px;text-align:center}
+.modal input{width:100%;margin-bottom:14px;text-align:center}
+.modal .primary{width:100%;padding:14px;font-size:18px;font-weight:700;background:#0284c7;color:#fff}
+.modal .cancel-x{position:absolute;top:12px;left:12px;background:transparent;color:#94a3b8;font-size:15px;padding:6px 10px}
+.modal .err{color:#f87171;font-size:14px;text-align:center;margin-bottom:10px;min-height:18px}
+.game-layout{display:flex;gap:14px;align-items:flex-start}
+.leaderboard{width:170px;flex-shrink:0;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:14px}
+.leaderboard h3{font-size:16px;margin-bottom:10px;color:#fbbf24}
+.lb-row{display:flex;justify-content:space-between;gap:6px;padding:7px 8px;border-radius:8px;font-size:14px;word-break:break-all}
+.lb-row.me{background:#0c4a6e}
+.lb-row .score{font-weight:800;color:#38bdf8;white-space:nowrap}
+.lb-empty{color:#64748b;font-size:13px;line-height:1.6}
+.play-area{flex:1;min-width:0;background:#1e293b;border:1px solid #334155;border-radius:20px;padding:24px;text-align:center}
+.q-meta{color:#94a3b8;font-size:15px}
+.timer-bar{height:12px;background:#0f172a;border-radius:99px;margin:16px 0;overflow:hidden}
+.timer-fill{height:100%;background:linear-gradient(90deg,#38bdf8,#34d399);border-radius:99px;transition:width .1s linear}
+.timer-fill.low{background:linear-gradient(90deg,#f87171,#fb923c)}
+.timer-num{font-size:20px;font-weight:800;color:#fbbf24}
+.word{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:clamp(40px,11vw,72px);font-weight:800;margin:22px 0;word-break:break-all;color:#f8fafc}
+.yn{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:480px;margin:0 auto}
+.yn button{padding:22px 0;font-size:28px;font-weight:800;color:#fff}
+.yn .yes{background:#059669}.yn .no{background:#dc2626}
+.yn button:disabled{opacity:.35;cursor:not-allowed}
+.feedback{min-height:30px;margin-top:16px;font-size:18px;font-weight:700}
+.feedback.ok{color:#34d399}.feedback.bad{color:#f87171}.feedback.info{color:#94a3b8}
+.my-score{margin-top:8px;color:#94a3b8}.my-score b{color:#38bdf8;font-size:20px}
+.result-list{text-align:left;max-width:520px;margin:16px auto;line-height:2;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;word-break:break-all}
+.big-score{font-size:52px;font-weight:800;color:#fbbf24;margin:10px 0}
+.primary-btn{padding:14px 28px;font-size:17px;font-weight:700;background:#0284c7;color:#fff;margin:6px}
+.ghost-btn{padding:13px 24px;font-size:16px;background:#334155;color:#e2e8f0;margin:6px}
+.status-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#64748b;margin-right:6px}
+.status-dot.on{background:#34d399}
+.room-info{color:#94a3b8;font-size:14px;margin-bottom:12px;line-height:1.7}
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}
+.slot{background:#0f172a;border:1px dashed #475569;border-radius:14px;padding:16px 8px;min-height:86px}
+.slot.filled{border-style:solid;border-color:#38bdf8}
+.slot .pname{font-weight:800;word-break:break-all}
+.slot .prole{color:#94a3b8;font-size:13px;margin-top:4px}
+.grid14{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.panel{background:#0f172a;border:1px solid #334155;border-radius:16px;padding:16px;text-align:center;min-height:150px}
+.panel .pname{font-weight:800;font-size:17px;word-break:break-all}
+.panel .pscore{font-size:30px;font-weight:800;color:#fbbf24;margin:6px 0}
+.panel .pstate{color:#94a3b8;font-size:14px;line-height:1.7}
+.panel.empty{color:#475569;display:flex;align-items:center;justify-content:center}
+.admin-box{margin-top:16px;background:#111c33;border:1px solid #7c2d12;border-radius:16px;padding:18px;text-align:left}
+.admin-box h3{color:#fb923c;margin-bottom:12px}
+.admin-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.admin-row label{font-size:15px}
+.admin-row input[type=number]{width:90px}
+.admin-btn{padding:11px 18px;font-size:15px;font-weight:700;color:#fff;background:#334155}
+.admin-btn.start{background:#059669}.admin-btn.danger{background:#dc2626}.admin-btn.warn{background:#d97706}
+.admin-player{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #1e293b;font-size:15px;flex-wrap:wrap}
+.admin-player button{padding:7px 13px;font-size:14px;background:#334155;color:#e2e8f0}
+.view-tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.view-tabs button{padding:10px 18px;background:#1e293b;color:#94a3b8;border:1px solid #334155;font-size:15px}
+.view-tabs button.active{background:#0284c7;color:#fff;font-weight:700}
+.guide-tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.guide-tools input{flex:1;min-width:180px}
+.cat-title{font-size:20px;margin:24px 0 12px;color:#38bdf8}
+.kw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.kw-card{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:18px;min-width:0}
+.kw-card h4{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:22px;color:#fbbf24;word-break:break-all}
+.kw-card .cat-tag{display:inline-block;background:#0c4a6e;color:#7dd3fc;font-size:12px;padding:3px 10px;border-radius:99px;margin:8px 0}
+.lang-tag{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;margin:8px 0 8px 6px}
+.lang-tag.both{background:#14532d;color:#86efac}
+.lang-tag.conly{background:#0c4a6e;color:#7dd3fc}
+.lang-tag.cpp{background:#581c87;color:#d8b4fe}
+.kw-card p{font-size:14px;line-height:1.7;color:#cbd5e1;margin-top:8px}
+.kw-card .label{color:#64748b;font-size:12px;margin-top:12px;letter-spacing:1px}
+pre{background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:12px;overflow-x:auto;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.6;color:#a5f3fc;margin-top:6px;white-space:pre-wrap;word-break:break-word}
+.trap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.trap{background:#2a1215;border:1px solid #7f1d1d;border-radius:14px;padding:14px;font-size:14px;line-height:1.7}
+.trap b{font-family:ui-monospace,Menlo,Consolas,monospace;color:#fca5a5;font-size:17px}
+footer{text-align:center;color:#475569;font-size:13px;padding:28px 0 10px;line-height:1.8}
+@media(max-width:640px){
+  .leaderboard{width:104px;padding:10px}
+  .lb-row{font-size:12.5px;padding:6px 5px}
+  .play-area{padding:16px 12px}
+  .grid14{grid-template-columns:1fr 1fr;gap:8px}
+  .panel{padding:10px 6px;min-height:128px}
+  .kw-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- 首頁 -->
+<section id="view-home">
+  <header>
+    <div>
+      <h1><span class="c">C</span>關鍵字知否</h1>
+      <div class="sub">判斷出現的英文字，是不是 C 語言的關鍵字？</div>
+    </div>
+    <button class="name-chip hidden" id="home-name-chip" onclick="openRename()"></button>
+  </header>
+  <div class="cards">
+    <div class="card">
+      <div class="icon">🎯</div>
+      <h2>單人練習</h2>
+      <p>自己一個人練習 10 題，熟悉 C 語言關鍵字，答完看總分與每題對錯。</p>
+      <button class="btn-solo" onclick="enterSolo()">進入單人練習</button>
+    </div>
+    <div class="card">
+      <div class="icon">⚔️</div>
+      <h2>多人 PK</h2>
+      <p>最多 4 人同房競賽，題目全部統一，即時排行榜，管理者控制開始。</p>
+      <button class="btn-multi" onclick="enterMulti()">進入多人 PK</button>
+    </div>
+    <div class="card">
+      <div class="icon">📖</div>
+      <h2>關鍵字導覽</h2>
+      <p>C 與 C++ 關鍵字的基本語法、範例與說明，含迴圈專區與常見陷阱整理。</p>
+      <button class="btn-guide" onclick="showView('guide')">查看關鍵字導覽</button>
+    </div>
+  </div>
+  <div class="rules">
+    <b>遊戲規則</b><br>
+    共 10 題，每題限時倒數（預設 10 秒，管理者可調整），每題重新倒數。<br>
+    答對 <b>+1 分</b>、答錯 <b>-1 分</b>、逾時未答 <b>0 分</b>，分數可以是負數。
+  </div>
+</section>
+
+<!-- 單人 -->
+<section id="view-solo" class="hidden">
+  <div class="topbar">
+    <button class="back-btn" onclick="goHome()">← 回首頁</button>
+    <button class="name-chip" id="solo-name-chip" onclick="openRename()"></button>
+  </div>
+  <div class="play-area" id="solo-area"></div>
+</section>
+
+<!-- 多人 -->
+<section id="view-multi" class="hidden">
+  <div class="topbar">
+    <button class="back-btn" onclick="leaveMulti()">← 離開房間</button>
+    <button class="name-chip" id="multi-name-chip" onclick="openRename()"></button>
+  </div>
+  <div class="view-tabs">
+    <button id="tab-play" class="active" onclick="setMultiTab('play')">🎮 競賽畫面</button>
+    <button id="tab-watch" onclick="setMultiTab('watch')">👀 1:4 觀戰畫面</button>
+    <button id="tab-admin" onclick="openAdmin()">🔐 管理者後臺</button>
+  </div>
+  <div class="game-layout">
+    <aside class="leaderboard">
+      <h3>🏆 排行榜</h3>
+      <div id="lb-list"><div class="lb-empty">等待玩家加入…</div></div>
+    </aside>
+    <div class="play-area" id="multi-area"></div>
+  </div>
+  <div id="admin-area"></div>
+</section>
+
+<!-- 導覽 -->
+<section id="view-guide" class="hidden">
+  <div class="topbar">
+    <button class="back-btn" onclick="goHome()">← 回首頁</button>
+    <button class="name-chip hidden" id="guide-name-chip" onclick="openRename()"></button>
+  </div>
+  <h1 style="font-size:30px">📖 C / C++ 關鍵字導覽</h1>
+  <div class="sub" style="margin:6px 0 16px">C 語言 37 個關鍵字（C89/C90 的 32 個 + C99 新增 5 個）＋ C++20 關鍵字，合併呈現並標示所屬語言。每個關鍵字都有基本語法、範例與說明。遊戲題目判斷的是「是否為 C 關鍵字」，C++ 專屬關鍵字要選「否」。</div>
+  <div class="guide-tools">
+    <input id="guide-search" type="search" placeholder="🔍 搜尋關鍵字，例如 sizeof" oninput="renderGuide()">
+    <select id="guide-lang" onchange="renderGuide()">
+      <option value="">全部語言</option>
+      <option value="C">C 關鍵字</option>
+      <option value="C++">C++ 關鍵字</option>
+      <option value="C/C++">C 與 C++ 皆有</option>
+      <option value="C++only">C++ 專屬</option>
+    </select>
+    <select id="guide-cat" onchange="renderGuide()">
+      <option value="">全部分類</option>
+    </select>
+  </div>
+  <div id="guide-count" class="sub"></div>
+  <h2 class="cat-title">🔁 迴圈專區（C / C++）</h2>
+  <div class="kw-grid">
+    <div class="kw-card"><h4>for 計數迴圈</h4><span class="lang-tag both">C / C++</span>
+      <div class="label">基本語法</div><pre>for (初始; 條件; 更新) { ... }</pre>
+      <div class="label">範例</div><pre>for (int i = 0; i &lt; 5; i++) {
+    printf("%d ", i); // 0 1 2 3 4
+}</pre>
+      <p>初始只執行一次；每圈先檢查條件，成立才執行迴圈本體，圈末執行更新。次數已知時最常用。</p></div>
+    <div class="kw-card"><h4>while 前測迴圈</h4><span class="lang-tag both">C / C++</span>
+      <div class="label">基本語法</div><pre>while (條件) { ... }</pre>
+      <div class="label">範例</div><pre>int n = 3;
+while (n &gt; 0) {
+    printf("%d ", n);
+    n--; // 記得改變條件，避免無窮迴圈
+}</pre>
+      <p>先檢查條件再執行，條件一開始就不成立時一次都不跑。適合次數不固定的情況。</p></div>
+    <div class="kw-card"><h4>do-while 後測迴圈</h4><span class="lang-tag both">C / C++</span>
+      <div class="label">基本語法</div><pre>do { ... } while (條件);</pre>
+      <div class="label">範例</div><pre>int choice;
+do {
+    printf("輸入 0 結束: ");
+    scanf("%d", &amp;choice);
+} while (choice != 0);</pre>
+      <p>先執行一次再檢查條件，至少跑一次，適合選單、輸入驗證。結尾的分號不要忘。</p></div>
+    <div class="kw-card"><h4>range-based for 範圍迴圈</h4><span class="lang-tag cpp">C++ 專屬</span>
+      <div class="label">基本語法</div><pre>for (auto 元素 : 容器) { ... }</pre>
+      <div class="label">範例</div><pre>std::vector&lt;int&gt; v = {1, 2, 3};
+for (auto x : v) {
+    std::cout &lt;&lt; x &lt;&lt; ' ';
+}
+int arr[] = {4, 5, 6};
+for (const auto&amp; x : arr) { /* 不複製 */ }</pre>
+      <p>C++11 起：逐一走訪陣列或容器元素，不用寫索引。用 auto&amp; 可修改元素，const auto&amp; 避免複製。C 沒有這種寫法。</p></div>
+    <div class="kw-card"><h4>break / continue</h4><span class="lang-tag both">C / C++</span>
+      <div class="label">範例</div><pre>for (int i = 0; i &lt; 10; i++) {
+    if (i == 3) continue; // 跳過 3
+    if (i == 7) break;    // 到 7 結束
+    printf("%d ", i);     // 0 1 2 4 5 6
+}</pre>
+      <p>break 立刻跳出迴圈（或 switch）；continue 跳過本圈剩餘敘述進入下一圈，for 迴圈會先執行更新式。</p></div>
+    <div class="kw-card"><h4>巢狀迴圈與 goto</h4><span class="lang-tag both">C / C++</span>
+      <div class="label">範例</div><pre>for (int i = 1; i &lt;= 3; i++) {
+    for (int j = 1; j &lt;= 3; j++) {
+        printf("%d ", i * j);
+    }
+    printf("\n");
+}</pre>
+      <p>迴圈裡再放迴圈，內層每圈完整跑完才換外層下一圈。goto 可跳出多層迴圈到標籤處，但容易讓程式難讀，盡量用旗標變數或函式 return 代替。</p></div>
+  </div>
+
+  <div id="guide-list"></div>
+  <h2 class="cat-title">⚠️ 常見陷阱：這些不是關鍵字</h2>
+  <div class="trap-grid" id="trap-list"></div>
+</section>
+
+<footer>C關鍵字知否 · 答對 +1 / 答錯 -1 / 逾時 0 分</footer>
+</div>
+
+<!-- 取名框 -->
+<div class="modal-bg hidden" id="name-modal">
+  <div class="modal">
+    <button class="cancel-x" onclick="cancelNaming()">✕ 取消取名</button>
+    <h2 id="name-modal-title">請輸入你的名字</h2>
+    <div class="err" id="name-err"></div>
+    <input id="name-input" maxlength="12" placeholder="輸入名字（最多 12 字）" autocomplete="off">
+    <button class="primary" onclick="confirmNaming()">確定加入</button>
+  </div>
+</div>
+
+<!-- 管理者登入框 -->
+<div class="modal-bg hidden" id="admin-modal">
+  <div class="modal">
+    <button class="cancel-x" onclick="closeAdminModal()">✕ 取消</button>
+    <h2 id="admin-modal-title">管理者登入</h2>
+    <div class="err" id="admin-err"></div>
+    <input id="admin-pw" type="password" placeholder="輸入管理者密碼" autocomplete="off">
+    <input id="admin-pw2" type="password" class="hidden" placeholder="再輸入一次確認密碼" autocomplete="off">
+    <button class="primary" onclick="confirmAdmin()">開啟後臺</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============ 資料 ============ */
+const KEYWORDS = [
+/* 資料型別 */
+["void","資料型別","void 函式名(void);","void greet(void) {\n    printf(\"Hello!\\n\");\n}","表示「沒有型別」：函式不回傳值，或不接受參數。也可作 void* 通用指標。","C/C++"],
+["char","資料型別","char 變數 = '字元';","char grade = 'A';\nchar name[] = \"Tom\";","字元型別，佔 1 byte，存放單一字元的 ASCII 碼。字串就是 char 陣列。","C/C++"],
+["short","資料型別","short 變數 = 整數;","short year = 2026;","短整數，通常 2 bytes，範圍約 -32768 ~ 32767。","C/C++"],
+["int","資料型別","int 變數 = 整數;","int score = 95;","最常用的整數型別，通常 4 bytes。","C/C++"],
+["long","資料型別","long 變數 = 整數L;","long population = 23000000L;","長整數，至少 4 bytes；long long 至少 8 bytes，數字後加 L 表示 long 常數。","C/C++"],
+["float","資料型別","float 變數 = 小數f;","float pi = 3.14f;","單精度浮點數，4 bytes，約 7 位有效數字。常數後加 f。","C/C++"],
+["double","資料型別","double 變數 = 小數;","double pi = 3.1415926535;","雙精度浮點數，8 bytes，約 15 位有效數字，精度比 float 高。","C/C++"],
+["signed","資料型別","signed int 變數;","signed int temp = -5;","有號數，可表示負數。int 預設就是 signed，通常可省略不寫。","C/C++"],
+["unsigned","資料型別","unsigned int 變數;","unsigned int age = 20;","無號數，只能表示 0 與正數，但正數範圍變成兩倍。","C/C++"],
+["_Bool","資料型別","_Bool 變數 = 1;","_Bool passed = 1; /* 真 */","C99 新增的布林型別，只能存 0（假）或 1（真）。含 <stdbool.h> 後可用 bool、true、false。","C"],
+["_Complex","資料型別","double _Complex 變數;","double _Complex z = 1.0 + 2.0*I;","C99 新增的複數型別，需含 <complex.h>，I 是虛數單位。","C"],
+["_Imaginary","資料型別","double _Imaginary 變數;","double _Imaginary y = 3.0*I;","C99 新增的純虛數型別，實作上較少支援，考試常考它是關鍵字。","C"],
+/* 修飾與限定 */
+["const","修飾與限定","const 型別 變數 = 值;","const double PI = 3.14159;","常數限定詞：變數初始化後不能再被修改，改了編譯器會報錯。","C/C++"],
+["volatile","修飾與限定","volatile 型別 變數;","volatile int flag;","告訴編譯器此變數可能被外部（如硬體、中斷）改變，不要最佳化掉每次讀取。","C/C++"],
+["restrict","修飾與限定","型別 *restrict 指標;","void copy(int *restrict dst,\n          int *restrict src);","C99 新增：向編譯器保證此指標是存取該記憶體的唯一途徑，幫助最佳化。","C"],
+["inline","修飾與限定","inline 型別 函式名(...) { ... }","inline int square(int x) {\n    return x * x;\n}","C99 新增：建議編譯器把函式內容直接展開在呼叫處，減少呼叫成本。","C/C++"],
+/* 儲存類別 */
+["auto","儲存類別","auto 型別 變數;","auto int x = 10;","C 中是自動儲存期：區域變數預設就是 auto，通常省略。C++ 中 auto 意義完全不同，是型別推導，如 auto x = 5;（x 推導為 int）、for (auto v : vec)。","C/C++"],
+["register","儲存類別","register 型別 變數;","register int i;\nfor (i = 0; i < 100; i++) { }","建議編譯器把變數放在 CPU 暫存器加速存取；C 中 register 變數不能取位址 &。C++17 起已移除此儲存類別意義，僅保留為關鍵字。","C/C++"],
+["static","儲存類別","static 型別 變數 = 值;","void count(void) {\n    static int n = 0;\n    n++;\n    printf(\"%d\", n);\n}","靜態變數只初始化一次，函式結束後值仍保留；用在全域則限制只能在本檔案使用。","C/C++"],
+["extern","儲存類別","extern 型別 變數;","extern int total; /* 宣告在別的檔案定義的變數 */","外部宣告：告訴編譯器此變數/函式在其他檔案定義，這裡只是引用。","C/C++"],
+/* 流程控制 */
+["if","流程控制","if (條件) { ... }","if (score >= 60) {\n    printf(\"及格\");\n}","條件判斷：條件為真（非 0）時執行大括號內的程式。","C/C++"],
+["else","流程控制","if (條件) { ... } else { ... }","if (score >= 60)\n    printf(\"及格\");\nelse\n    printf(\"不及格\");","與 if 配對：條件為假時執行 else 的部分；else if 可做多重判斷。","C/C++"],
+["switch","流程控制","switch (運算式) { case 值: ... }","switch (day) {\n    case 1: printf(\"一\"); break;\n    default: printf(\"?\");\n}","多重選擇：依整數/字元運算式的值跳到對應的 case 執行。","C/C++"],
+["case","流程控制","case 常數: 敘述; break;","case 'A':\n    printf(\"優等\");\n    break;","switch 中的每個分支標籤，後面必須是整數或字元常數。","C/C++"],
+["default","流程控制","default: 敘述;","default:\n    printf(\"其他\");","switch 中所有 case 都不符合時執行的預設分支，可省略。","C/C++"],
+["for","流程控制","for (初始; 條件; 更新) { ... }","for (int i = 0; i < 10; i++) {\n    printf(\"%d \", i);\n}","計數迴圈：初始只跑一次，每圈先檢查條件，圈末執行更新。C++ 另有 range-based for：for (auto x : container) 逐一走訪容器元素，見導覽迴圈專區。","C/C++"],
+["while","流程控制","while (條件) { ... }","while (n > 0) {\n    n--;\n}","前測迴圈：先檢查條件，成立才執行，可能一次都不跑。","C/C++"],
+["do","流程控制","do { ... } while (條件);","do {\n    printf(\"至少跑一次\");\n} while (0);","與 while 配對的後測迴圈：先執行一次再檢查條件，至少跑一次。結尾記得加分號。","C/C++"],
+["break","流程控制","break;","for (int i = 0; i < 100; i++) {\n    if (i == 5) break;\n}","立刻跳出所在的迴圈或 switch，不再執行後面的部分。","C/C++"],
+["continue","流程控制","continue;","for (int i = 0; i < 10; i++) {\n    if (i % 2) continue;\n    printf(\"%d \", i);\n}","跳過本圈剩下的敘述，直接進入下一圈（for 會先執行更新）。","C/C++"],
+["goto","流程控制","goto 標籤; ... 標籤:","if (error) goto end;\n/* ... */\nend:\n    printf(\"結束\");","無條件跳到同一函式內的標籤處。容易讓程式難讀，一般盡量少用。","C/C++"],
+["return","流程控制","return 值;","int add(int a, int b) {\n    return a + b;\n}","結束函式並回傳值給呼叫者；void 函式可用 return; 提早結束。","C/C++"],
+/* 自訂型別 */
+["struct","自訂型別","struct 名稱 { 成員... };","struct Student {\n    char name[20];\n    int score;\n};\nstruct Student s = {\"Tom\", 95};","結構：把不同型別的資料包成一個自訂型別，用 . 存取成員。C++ 中 struct 與 class 幾乎相同（成員預設 public），宣告變數可省略 struct 關鍵字。","C/C++"],
+["union","自訂型別","union 名稱 { 成員... };","union Data {\n    int i;\n    float f;\n};","聯合：所有成員共用同一塊記憶體，同一時間只有一個成員有效，大小取最大成員。","C/C++"],
+["enum","自訂型別","enum 名稱 { 列舉值... };","enum Week { MON, TUE, WED };\nenum Week today = TUE;","列舉：幫一組整數常數取名字，預設從 0 開始遞增，提高可讀性。C++ 另有 enum class（強型別列舉），需用 Week::MON 存取。","C/C++"],
+["typedef","自訂型別","typedef 原型別 新名稱;","typedef unsigned int uint;\nuint age = 20;","型別別名：幫既有型別取一個新名字，簡化宣告。C++ 建議改用 using 別名 = 型別; 寫法更清楚。","C/C++"],
+/* 運算子 */
+["sizeof","運算子","sizeof(型別或變數)","printf(\"%zu\", sizeof(int));\n/* 通常輸出 4 */","運算子（不是函式）：回傳型別或變數佔用的 byte 數，編譯期就決定。","C/C++"],
+["alignas", "修飾與限定", "alignas(對齊值) 變數;", "alignas(16) float vec[4];", "C++11：指定變數/型別的記憶體對齊方式，常用於 SIMD 或效能最佳化。", "C++"],
+["alignof", "運算子", "alignof(型別)", "size_t a = alignof(double);\n// 通常輸出 8", "C++11 運算子：回傳型別的對齊需求（byte 數），與 sizeof 搭配使用。", "C++"],
+["asm", "其他 C++", "asm(\"組合語言指令\");", "asm(\"nop\"); // 空操作", "在 C++ 程式中嵌入組合語言，語法依編譯器而定，移植性差，一般少用。", "C++"],
+["atomic_cancel", "其他 C++", "atomic_cancel { ... }", "// 交易記憶體（TM TS）\natomic_cancel { /* ... */ }", "交易記憶體技術規格的關鍵字，取消目前交易；一般編譯器不支援，認識即可。", "C++"],
+["atomic_commit", "其他 C++", "atomic_commit { ... }", "atomic_commit { /* ... */ }", "交易記憶體關鍵字：以交易方式執行區塊並提交；實務上很少使用。", "C++"],
+["atomic_noexcept", "其他 C++", "atomic_noexcept { ... }", "atomic_noexcept { /* ... */ }", "交易記憶體關鍵字：保證不丟出例外地執行交易區塊；實務上很少使用。", "C++"],
+["bool", "資料型別", "bool 變數 = true / false;", "bool passed = true;\nif (passed) { /* ... */ }", "C++ 的布林型別，值只有 true 與 false。注意：C 沒有 bool 關鍵字，要含 <stdbool.h> 用巨集，真正的 C 關鍵字是 _Bool。", "C++"],
+["catch", "例外處理", "try { ... } catch (型別 e) { ... }", "try { risky(); }\ncatch (const std::exception& e) {\n    std::cout << e.what();\n}", "捕捉 try 區塊丟出的例外，依例外型別分流處理。C 沒有例外機制。", "C++"],
+["char8_t", "資料型別", "char8_t 變數 = u8'字元';", "char8_t c = u8'A';\nconst char8_t* s = u8\"你好\";", "C++20：UTF-8 字元型別，配合 u8 字串常數使用。", "C++"],
+["char16_t", "資料型別", "char16_t 變數 = u'字元';", "char16_t c = u'中';", "C++11：UTF-16 字元型別（通常 2 bytes），配合 u 前綴。", "C++"],
+["char32_t", "資料型別", "char32_t 變數 = U'字元';", "char32_t c = U'中';", "C++11：UTF-32 字元型別（通常 4 bytes），配合 U 前綴。", "C++"],
+["class", "類別與物件", "class 名稱 { 成員... };", "class Student {\npublic:\n    std::string name;\n    int score;\n};", "C++ 類別：封裝資料與函式，成員預設 private（struct 預設 public）。C 沒有 class。", "C++"],
+["concept", "模板與泛型", "template<typename T>\nconcept 名稱 = 條件;", "template<typename T>\nconcept Number = std::is_arithmetic_v<T>;", "C++20：幫模板參數定義命名條件（約束），讓錯誤訊息更清楚。", "C++"],
+["consteval", "修飾與限定", "consteval 型別 函式(...) { ... }", "consteval int sq(int x) {\n    return x * x;\n}\nconstexpr int v = sq(5); // 25", "C++20：立即函式，呼叫必須在編譯期求值，否則編譯錯誤。", "C++"],
+["constexpr", "修飾與限定", "constexpr 型別 變數 = 值;", "constexpr int MAX = 100;\nconstexpr int sq(int x){ return x*x; }", "C++11：編譯期常數/函式，值在編譯時就決定，可用於陣列大小等常數場合。", "C++"],
+["constinit", "修飾與限定", "constinit 型別 變數 = 值;", "constinit int counter = 0;", "C++20：保證變數在編譯期（靜態）初始化，但之後仍可修改，避免初始化順序問題。", "C++"],
+["const_cast", "型別轉換", "const_cast<型別>(運算式)", "const int x = 5;\nint* p = const_cast<int*>(&x);", "C++ 四種轉換之一：移除或加上 const/volatile 限定。用錯可能未定義行為，慎用。", "C++"],
+["co_await", "流程控制", "co_await 運算式;", "auto data = co_await fetchAsync();", "C++20 協程：暫停目前協程等待非同步結果完成，之後再繼續執行。", "C++"],
+["co_return", "流程控制", "co_return 值;", "Task<int> f() {\n    co_return 42;\n}", "C++20 協程：結束協程並回傳值（一般函式用 return，協程用 co_return）。", "C++"],
+["co_yield", "流程控制", "co_yield 值;", "Generator<int> gen() {\n    co_yield 1;\n    co_yield 2;\n}", "C++20 協程：產出一個值後暫停，下次被呼叫時從這裡繼續，適合做產生器。", "C++"],
+["decltype", "資料型別", "decltype(運算式) 變數;", "int x = 5;\ndecltype(x) y = 10; // y 是 int", "C++11：推導運算式的型別，不實際執行運算式，常用於模板。", "C++"],
+["delete", "類別與物件", "delete 指標; / delete[] 指標;", "int* p = new int(5);\ndelete p;\nint* arr = new int[10];\ndelete[] arr;", "釋放 new 配置的記憶體（對應 C 的 free）。new[] 配置的要用 delete[] 釋放。", "C++"],
+["dynamic_cast", "型別轉換", "dynamic_cast<型別*>(指標)", "Base* b = new Derived();\nDerived* d = dynamic_cast<Derived*>(b);\nif (d) { /* 轉換成功 */ }", "C++ 安全的向下轉型：執行期檢查型別，失敗回傳 nullptr（指標）或丟例外（參考）。", "C++"],
+["explicit", "類別與物件", "explicit 建構子(...);", "class Box {\npublic:\n    explicit Box(int n);\n};", "禁止建構子被用於隱含型別轉換，避免意外的自動轉換。", "C++"],
+["export", "模板與泛型", "export module 名稱;", "export module math;\nexport int add(int a,int b){return a+b;}", "C++20 模組：匯出模組介面。（舊的 export template 用法已移除）", "C++"],
+["false", "資料型別", "bool 變數 = false;", "bool done = false;\nwhile (!done) { /* ... */ }", "C++ 布林假值常數。注意：C 沒有 false 關鍵字，是 <stdbool.h> 的巨集。", "C++"],
+["friend", "類別與物件", "friend 函式/類別宣告;", "class Box {\n    friend void show(const Box& b);\nprivate:\n    int secret;\n};", "宣告朋友函式/類別，讓它能存取本類別的 private 成員。", "C++"],
+["mutable", "修飾與限定", "mutable 型別 成員;", "class Cache {\n    mutable int hits = 0;\npublic:\n    void get() const { hits++; }\n};", "允許成員在 const 物件/const 函式中被修改，常用於快取與計數。", "C++"],
+["namespace", "其他 C++", "namespace 名稱 { ... }", "namespace math {\n    int add(int a,int b){return a+b;}\n}\nint s = math::add(1,2);", "命名空間：把名稱分組避免衝突，如 std::cout。C 沒有命名空間。", "C++"],
+["new", "類別與物件", "型別* p = new 型別(初值);", "int* p = new int(5);\nint* arr = new int[10];\ndelete p; delete[] arr;", "在堆積配置記憶體並呼叫建構子（對應 C 的 malloc）。用完要用 delete 釋放。", "C++"],
+["noexcept", "修飾與限定", "型別 函式(...) noexcept;", "void f() noexcept;\nbool b = noexcept(f());", "C++11：宣告函式不會丟出例外；也可當運算子檢查運算式是否 noexcept。", "C++"],
+["nullptr", "資料型別", "型別* p = nullptr;", "int* p = nullptr;\nif (p == nullptr) { /* 空指標 */ }", "C++11 的空指標常數，型別安全，取代 C 的 NULL 巨集。", "C++"],
+["operator", "類別與物件", "型別 operator運算子(參數) { ... }", "struct Vec {\n    int x;\n    Vec operator+(const Vec& o) const {\n        return {x + o.x};\n    }\n};", "運算子重載：自訂 +、==、[] 等運算子對自訂型別的行為。", "C++"],
+["private", "類別與物件", "private: 成員...", "class Account {\nprivate:\n    int balance;\npublic:\n    int get() const { return balance; }\n};", "存取控制：private 成員只有類別自己（與 friend）能存取，是封裝的基礎。", "C++"],
+["protected", "類別與物件", "protected: 成員...", "class Base {\nprotected:\n    int value;\n};", "存取控制：protected 成員可被自己與衍生類別存取，外界不行。", "C++"],
+["public", "類別與物件", "public: 成員... / class D : public B {};", "class Student {\npublic:\n    void study();\n};", "存取控制：public 成員任何人都能存取；也用於繼承方式（public 繼承）。", "C++"],
+["reinterpret_cast", "型別轉換", "reinterpret_cast<型別>(運算式)", "int x = 65;\nchar* c = reinterpret_cast<char*>(&x);", "C++ 最底層的位元重新解讀轉換，危險且依平台而定，只在必要時用。", "C++"],
+["requires", "模板與泛型", "template<typename T>\nrequires 條件 型別 函式(T);", "template<typename T>\nrequires std::integral<T>\nT twice(T x){ return x*2; }", "C++20：對模板參數加約束條件，不符合的型別直接編譯錯誤。", "C++"],
+["static_assert", "其他 C++", "static_assert(條件, \"訊息\");", "static_assert(sizeof(int)==4,\n              \"int 必須是 4 bytes\");", "C++11：編譯期斷言，條件為假時編譯失敗並顯示訊息。", "C++"],
+["static_cast", "型別轉換", "static_cast<型別>(運算式)", "double d = 3.9;\nint i = static_cast<int>(d); // 3", "C++ 最常用的型別轉換：數值轉換、上下轉型等編譯期檢查的轉換。", "C++"],
+["synchronized", "其他 C++", "synchronized { ... }", "synchronized { /* 臨界區 */ }", "交易記憶體技術規格關鍵字（同步區塊），一般編譯器不支援，認識即可。注意它不是 Java 的 synchronized 用法。", "C++"],
+["template", "模板與泛型", "template<typename T> 型別 函式(T);", "template<typename T>\nT maxVal(T a, T b) {\n    return a > b ? a : b;\n}", "模板：寫一份通用程式碼，編譯器依型別產生對應版本，是泛型程式設計基礎。", "C++"],
+["this", "類別與物件", "this->成員", "class Counter {\n    int n;\npublic:\n    void set(int n) { this->n = n; }\n};", "指向目前物件本身的指標，用來區分同名參數與成員、或回傳 *this。", "C++"],
+["thread_local", "儲存類別", "thread_local 型別 變數;", "thread_local int counter = 0;", "C++11：每個執行緒各有一份的變數，多執行緒下互不干擾。", "C++"],
+["throw", "例外處理", "throw 例外物件;", "if (x < 0)\n    throw std::invalid_argument(\"負數\");", "丟出例外，中斷目前流程，跳到最近的 catch 處理。", "C++"],
+["true", "資料型別", "bool 變數 = true;", "bool ok = true;\nif (ok) { /* ... */ }", "C++ 布林真值常數。注意：C 沒有 true 關鍵字，是 <stdbool.h> 的巨集。", "C++"],
+["try", "例外處理", "try { ... } catch (...) { ... }", "try {\n    risky();\n} catch (...) {\n    // 處理所有例外\n}", "包住可能丟出例外的程式碼，後面接 catch 處理。", "C++"],
+["typeid", "型別轉換", "typeid(運算式)", "#include <typeinfo>\nstd::cout << typeid(42).name();", "C++ 執行期型別識別（RTTI）運算子，回傳型別資訊物件。", "C++"],
+["typename", "模板與泛型", "template<typename T> ...", "template<typename T>\ntypename T::value_type first(T& c) {\n    return c[0];\n}", "宣告模板型別參數（同 class 用法），也用來表明相依名稱是型別。", "C++"],
+["using", "其他 C++", "using namespace std; / using 別名 = 型別;", "using std::cout;\nusing IntVec = std::vector<int>;", "引入命名空間名稱，或幫型別取別名（現代版 typedef）。", "C++"],
+["virtual", "類別與物件", "virtual 型別 函式(...) ;", "class Shape {\npublic:\n    virtual double area() const = 0;\n};", "虛擬函式：讓衍生類別覆寫，透過基底指標呼叫時依實際物件決定版本（多型）。=0 是純虛擬函式。", "C++"],
+["wchar_t", "資料型別", "wchar_t 變數 = L'字元';", "wchar_t c = L'中';", "寬字元型別，配合 L 前綴。C 中 wchar_t 是 <stddef.h> 的 typedef，不是關鍵字；C++ 才是關鍵字。", "C++"],
+["and", "替代表示", "條件1 and 條件2", "if (a > 0 and b > 0) { }\n// 等同 a>0 && b>0", "C++ 替代表示：and 是 && 的關鍵字寫法。C 中是 <iso646.h> 的巨集，不是關鍵字。", "C++"],
+["and_eq", "替代表示", "變數 and_eq 值;", "flags and_eq 0x0F;\n// 等同 flags &= 0x0F;", "C++ 替代表示：and_eq 等同 &=。", "C++"],
+["bitand", "替代表示", "a bitand b", "int r = a bitand b;\n// 等同 a & b", "C++ 替代表示：bitand 等同位元 AND 運算子 &。", "C++"],
+["bitor", "替代表示", "a bitor b", "int r = a bitor b;\n// 等同 a | b", "C++ 替代表示：bitor 等同位元 OR 運算子 |。", "C++"],
+["compl", "替代表示", "compl 運算式", "int r = compl x;\n// 等同 ~x", "C++ 替代表示：compl 等同位元 NOT 運算子 ~。", "C++"],
+["not", "替代表示", "not 條件", "if (not done) { }\n// 等同 if (!done)", "C++ 替代表示：not 等同邏輯 NOT 運算子 !。", "C++"],
+["not_eq", "替代表示", "a not_eq b", "if (a not_eq b) { }\n// 等同 a != b", "C++ 替代表示：not_eq 等同 !=。", "C++"],
+["or", "替代表示", "條件1 or 條件2", "if (a or b) { }\n// 等同 a || b", "C++ 替代表示：or 等同邏輯 OR 運算子 ||。", "C++"],
+["or_eq", "替代表示", "變數 or_eq 值;", "flags or_eq 0x01;\n// 等同 flags |= 0x01;", "C++ 替代表示：or_eq 等同 |=。", "C++"],
+["xor", "替代表示", "a xor b", "int r = a xor b;\n// 等同 a ^ b", "C++ 替代表示：xor 等同位元 XOR 運算子 ^。", "C++"],
+["xor_eq", "替代表示", "變數 xor_eq 值;", "x xor_eq y;\n// 等同 x ^= y;", "C++ 替代表示：xor_eq 等同 ^=。", "C++"],
+];
+const DISTRACTORS = ["string", "bool", "true", "false", "printf", "main", "include", "define", "scanf", "cout", "cin", "class", "public", "private", "new", "delete", "this", "namespace", "using", "template", "virtual", "override", "final", "func", "print", "len", "range", "self", "null", "None", "True", "False", "var", "let", "function", "async", "await", "import", "package", "extends", "interface", "try", "catch", "boolean", "byte", "throws", "lambda", "foreach", "pass", "friend", "operator", "protected", "nullptr", "constexpr", "noexcept", "static_cast", "dynamic_cast", "const_cast", "reinterpret_cast", "typename", "concept", "requires", "co_await", "co_return", "co_yield", "decltype", "explicit", "mutable", "thread_local", "throw", "typeid", "alignas", "alignof", "consteval", "constinit", "static_assert", "wchar_t", "char16_t", "char32_t", "char8_t", "asm", "export", "and", "or", "not"];
+const TRAPS = [
+[
+"bool / true / false",
+"在 C++ 是關鍵字，但在 C 不是：C 要含 <stdbool.h>，bool/true/false 只是巨集，真正的 C 關鍵字是 _Bool。"
+],
+[
+"class / public / private / new / delete / this",
+"都是 C++ 關鍵字，C 語言沒有。看到它們要選「否」（不是 C 關鍵字）。"
+],
+[
+"namespace / template / virtual / friend / operator",
+"都是 C++ 關鍵字，C 沒有。"
+],
+[
+"nullptr / constexpr / noexcept / static_cast",
+"都是 C++ 關鍵字；C 的空指標用 NULL 巨集。"
+],
+[
+"string",
+"C 與 C++ 都沒有 string 關鍵字：C 字串是 char 陣列，C++ 是 std::string 類別。"
+],
+[
+"printf / scanf / cout / cin",
+"是函式/物件名稱（<stdio.h>、std::cout），不是關鍵字。"
+],
+[
+"main",
+"是程式進入點函式的名字，不是關鍵字，理論上可當變數名（不建議）。"
+],
+[
+"include / define",
+"是前置處理器指令（#include、#define），不是關鍵字。"
+],
+[
+"override / final",
+"在 C++ 也不是關鍵字，是有特殊意義的識別字（contextual），理論上可當變數名。"
+],
+[
+"null",
+"C 用大寫 NULL 巨集，C++ 用 nullptr；小寫 null 兩邊都不是關鍵字。"
+],
+[
+"function / var / let",
+"是 JavaScript 等語言的關鍵字，C/C++ 沒有。"
+],
+[
+"boolean / byte / extends",
+"是 Java 的關鍵字，C/C++ 沒有（C++ 用 bool）。"
+]
+];
+const CATS = ["資料型別","修飾與限定","儲存類別","流程控制","自訂型別","運算子","類別與物件","模板與泛型","例外處理","型別轉換","替代表示","其他 C++"];
+const KW_SET = new Set(KEYWORDS.filter(k=>k[5]==="C"||k[5]==="C/C++").map(k=>k[0])); /* C 關鍵字 */
+const CPP_ONLY = new Set(KEYWORDS.filter(k=>k[5]==="C++").map(k=>k[0])); /* C++ 專屬關鍵字 */
+function wordNote(word){
+  if(CPP_ONLY.has(word)) return "（「"+word+"」是 C++ 關鍵字，但不是 C 關鍵字）";
+  if(KW_SET.has(word)) return "";
+  return "";
+}
+</script>
+<script>
+"use strict";
+/* ============ 共用狀態 ============ */
+const $ = id => document.getElementById(id);
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let myName = localStorage.getItem("ckw-name") || "";
+let myId = localStorage.getItem("ckw-id");
+if(!myId){ myId = "p" + Math.random().toString(36).slice(2,10) + Date.now().toString(36); localStorage.setItem("ckw-id", myId); }
+let currentView = "home";
+let pendingEnter = null;   /* 取名後要進的模式: solo | multi */
+let renaming = false;
+
+function shuffle(a){ const x=a.slice(); for(let i=x.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [x[i],x[j]]=[x[j],x[i]]; } return x; }
+function makeQuestions(){
+  const kws = shuffle(KEYWORDS.filter(k=>k[5]==="C"||k[5]==="C/C++").map(k=>k[0]));
+  const non = shuffle(DISTRACTORS);
+  const nKw = 4 + Math.floor(Math.random()*3); /* 4~6 題是關鍵字 */
+  const qs = [];
+  for(let i=0;i<nKw;i++) qs.push({word:kws[i], isKw:true});
+  for(let i=0;i<10-nKw;i++) qs.push({word:non[i], isKw:false});
+  return shuffle(qs);
+}
+function refreshNameChips(){
+  ["home","solo","multi","guide"].forEach(v=>{
+    const el = $(v+"-name-chip"); if(!el) return;
+    if(myName){ el.classList.remove("hidden"); el.innerHTML = "👤 <b>"+esc(myName)+"</b> ✎"; }
+    else el.classList.add("hidden");
+  });
+}
+function showView(v){
+  currentView = v;
+  ["home","solo","multi","guide"].forEach(x=>$("view-"+x).classList.toggle("hidden", x!==v));
+  refreshNameChips();
+  const hash = v==="home" ? "" : "#"+v;
+  if(location.hash !== hash) history.replaceState(null,"",hash || location.pathname);
+  window.scrollTo(0,0);
+}
+function goHome(){ stopSoloTimer(); showView("home"); }
+
+/* ============ 取名 ============ */
+function openNaming(mode){
+  pendingEnter = mode; renaming = false;
+  $("name-modal-title").textContent = "請輸入你的名字";
+  $("name-input").value = myName; $("name-err").textContent = "";
+  $("name-modal").classList.remove("hidden");
+  setTimeout(()=>$("name-input").focus(),50);
+}
+function openRename(){
+  renaming = true; pendingEnter = null;
+  $("name-modal-title").textContent = "更改名字";
+  $("name-input").value = myName; $("name-err").textContent = "";
+  $("name-modal").classList.remove("hidden");
+  setTimeout(()=>$("name-input").focus(),50);
+}
+function cancelNaming(){
+  $("name-modal").classList.add("hidden");
+  if(!renaming && !myName) showView("home");
+  pendingEnter = null; renaming = false;
+}
+function confirmNaming(){
+  const name = $("name-input").value.trim();
+  if(!name){ $("name-err").textContent = "名字不能空白喔"; return; }
+  myName = name; localStorage.setItem("ckw-name", name);
+  $("name-modal").classList.add("hidden");
+  refreshNameChips();
+  if(renaming){ renaming=false; if(currentView==="multi") publishPresence(); return; }
+  const mode = pendingEnter; pendingEnter = null;
+  if(mode==="solo") startSolo();
+  else if(mode==="multi") joinMulti();
+}
+$("name-input").addEventListener("keydown",e=>{ if(e.key==="Enter") confirmNaming(); });
+
+/* ============ 單人練習 ============ */
+let solo = null, soloTimer = null;
+function enterSolo(){
+  showView("solo");
+  if(!myName){ openNaming("solo"); renderSoloIdle(); }
+  else startSolo();
+}
+function renderSoloIdle(){
+  $("solo-area").innerHTML = '<div class="q-meta">單人練習</div><div class="word">🎯</div><p style="color:#94a3b8">取名後開始 10 題練習</p>';
+}
+function startSolo(){
+  showView("solo");
+  solo = { qs: makeQuestions(), idx:0, score:0, results:[], seconds: secondsPerQ(), deadline:0, answered:false };
+  nextSoloQ();
+}
+function secondsPerQ(){ return (roomConfig && roomConfig.seconds) || 10; }
+function nextSoloQ(){
+  stopSoloTimer();
+  if(solo.idx >= solo.qs.length) return renderSoloResult();
+  solo.answered = false;
+  solo.deadline = Date.now() + solo.seconds*1000;
+  renderSoloQ();
+  soloTimer = setInterval(()=>{
+    const left = solo.deadline - Date.now();
+    updateTimerUI("solo", left, solo.seconds);
+    if(left<=0 && !solo.answered){
+      solo.answered = true; stopSoloTimer();
+      solo.results.push({word:solo.qs[solo.idx].word,isKw:solo.qs[solo.idx].isKw,my:null,delta:0});
+      renderSoloQ("⏰ 時間到！這題 0 分。正確答案：「"+solo.qs[solo.idx].word+"」"+(solo.qs[solo.idx].isKw?"是":"不是")+" C 關鍵字。"+wordNote(solo.qs[solo.idx].word),"info");
+      setTimeout(()=>{ solo.idx++; nextSoloQ(); },1600);
+    }
+  },100);
+}
+function stopSoloTimer(){ if(soloTimer){ clearInterval(soloTimer); soloTimer=null; } }
+function timerHTML(prefix){
+  return '<div class="timer-bar"><div class="timer-fill" id="'+prefix+'-fill" style="width:100%"></div></div><div class="timer-num" id="'+prefix+'-num"></div>';
+}
+function updateTimerUI(prefix,leftMs,totalSec){
+  const fill=$(prefix+"-fill"), num=$(prefix+"-num"); if(!fill||!num) return;
+  const pct = Math.max(0,Math.min(100,leftMs/(totalSec*1000)*100));
+  fill.style.width = pct+"%";
+  fill.classList.toggle("low", leftMs<=3000);
+  num.textContent = "⏱ " + Math.max(0,Math.ceil(leftMs/1000)) + " 秒";
+}
+function renderSoloQ(feedback,cls){
+  const q = solo.qs[solo.idx];
+  $("solo-area").innerHTML =
+    '<div class="q-meta">單人練習 · 第 '+(solo.idx+1)+' / 10 題</div>'
+    + timerHTML("solo")
+    + '<div class="word">'+esc(q.word)+'</div>'
+    + '<div class="q-meta" style="margin-bottom:16px">這個字是 C 語言關鍵字嗎？</div>'
+    + '<div class="yn"><button class="yes" '+(solo.answered?"disabled":"")+' onclick="answerSolo(true)">是</button>'
+    + '<button class="no" '+(solo.answered?"disabled":"")+' onclick="answerSolo(false)">否</button></div>'
+    + '<div class="feedback '+(cls||"")+'">'+esc(feedback||"")+'</div>'
+    + '<div class="my-score">目前分數 <b>'+solo.score+'</b> 分</div>';
+  updateTimerUI("solo", solo.deadline-Date.now(), solo.seconds);
+}
+function answerSolo(ans){
+  if(!solo || solo.answered) return;
+  solo.answered = true; stopSoloTimer();
+  const q = solo.qs[solo.idx];
+  const correct = ans === q.isKw;
+  const delta = correct ? 1 : -1;
+  solo.score += delta;
+  solo.results.push({word:q.word,isKw:q.isKw,my:ans,delta});
+  renderSoloQ(correct ? "✅ 答對了！+1 分"+wordNote(q.word) : "❌ 答錯了，-1 分。「"+q.word+"」"+(q.isKw?"是":"不是")+" C 關鍵字。"+wordNote(q.word),
+              correct?"ok":"bad");
+  setTimeout(()=>{ solo.idx++; nextSoloQ(); },1300);
+}
+function renderSoloResult(){
+  stopSoloTimer();
+  const rows = solo.results.map((r,i)=>
+    '<div>'+(i+1)+'. <b>'+esc(r.word)+'</b> — '+(r.isKw?"是關鍵字":"不是關鍵字")
+    +'，你答：'+(r.my===null?"未答（逾時）":(r.my?"是":"否"))
+    +'　'+(r.delta>0?'<span style="color:#34d399">+1</span>':r.delta<0?'<span style="color:#f87171">-1</span>':'<span style="color:#94a3b8">0</span>')+'</div>').join("");
+  $("solo-area").innerHTML =
+    '<div class="q-meta">🎉 練習結束，'+esc(myName)+'</div>'
+    + '<div class="big-score">'+solo.score+' 分</div>'
+    + '<div class="result-list">'+rows+'</div>'
+    + '<button class="primary-btn" onclick="startSolo()">再練一次</button>'
+    + '<button class="ghost-btn" onclick="goHome()">回首頁</button>';
+}
+
+/* ============ 關鍵字導覽 ============ */
+function initGuide(){
+  const sel = $("guide-cat");
+  CATS.forEach(c=>{ const o=document.createElement("option"); o.value=c; o.textContent=c; sel.appendChild(o); });
+  $("trap-list").innerHTML = TRAPS.map(t=>'<div class="trap"><b>'+esc(t[0])+'</b><br>'+esc(t[1])+'</div>').join("");
+  renderGuide();
+}
+function langBadge(lang){
+  if(lang==="C/C++") return '<span class="lang-tag both">C / C++ 皆有</span>';
+  if(lang==="C") return '<span class="lang-tag conly">C 專屬</span>';
+  return '<span class="lang-tag cpp">C++ 專屬</span>';
+}
+function renderGuide(){
+  const kw = ($("guide-search").value||"").trim().toLowerCase();
+  const cat = $("guide-cat").value;
+  const lang = $("guide-lang") ? $("guide-lang").value : "";
+  const langOk = k => !lang || (lang==="C" ? (k[5]==="C"||k[5]==="C/C++")
+                        : lang==="C++" ? (k[5]==="C++"||k[5]==="C/C++")
+                        : lang==="C++only" ? k[5]==="C++" : k[5]===lang);
+  const list = KEYWORDS.filter(k=>langOk(k)&&(!cat||k[1]===cat)&&(!kw||k[0].toLowerCase().includes(kw)||k[4].toLowerCase().includes(kw)||k[1].includes(kw)));
+  $("guide-count").textContent = "顯示 "+list.length+" / "+KEYWORDS.length+" 個關鍵字（C 關鍵字 37 個，C++ 專屬 "+CPP_ONLY.size+" 個）";
+  let html = "";
+  CATS.forEach(c=>{
+    const items = list.filter(k=>k[1]===c);
+    if(!items.length) return;
+    html += '<h2 class="cat-title">'+esc(c)+'（'+items.length+'）</h2><div class="kw-grid">';
+    html += items.map(k=>
+      '<div class="kw-card"><h4>'+esc(k[0])+'</h4><span class="cat-tag">'+esc(k[1])+'</span>'+langBadge(k[5])
+      +'<div class="label">基本語法</div><pre>'+esc(k[2])+'</pre>'
+      +'<div class="label">範例</div><pre>'+esc(k[3])+'</pre>'
+      +'<p>'+esc(k[4])+'</p></div>').join("");
+    html += '</div>';
+  });
+  $("guide-list").innerHTML = html || '<p style="color:#94a3b8;margin-top:20px">找不到符合的關鍵字，換個搜尋字試試。</p>';
+}
+</script>
+<script>
+"use strict";
+/* ============ 多人 PK（MQTT 同步） ============ */
+const MQTT_URL = "wss://broker.emqx.io:8084/mqtt";
+const PREFIX = "ckw-quiz-9f3k2/";
+const T_CONFIG = PREFIX+"config";        /* retained: {salt,hash,seconds} */
+const T_STATE  = PREFIX+"state";         /* retained: 房間狀態（管理者發布） */
+const T_OVERRIDES = PREFIX+"overrides";  /* retained: {playerId:"spectator"} */
+const T_PLAYERS = PREFIX+"players/";     /* retained per player: players/<id> */
+const T_ANSWER = PREFIX+"answer";        /* 作答廣播（管理者彙總） */
+
+let mqttClient = null, mqttConnected = false;
+let roomConfig = null;                    /* {salt,hash,seconds} */
+let roomState = { phase:"lobby", gameId:null, questions:[], startAt:0, seconds:10 };
+let overrides = {};
+let presences = {};                       /* id -> {name,joinedAt,lastSeen,gameId,answers} */
+let isAdmin = false;
+let multiTab = "play";
+let heartbeatTimer = null, renderTimer = null;
+let joinedAt = Date.now();
+let myAnswers = {};                       /* 本局作答 {qIdx:bool} */
+let myGameId = null;
+let lastRenderedKey = "";
+
+async function sha256(text){
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+function enterMulti(){
+  showView("multi");
+  connectMqtt();
+  if(!myName){ openNaming("multi"); renderMulti(); }
+  else joinMulti();
+}
+function joinMulti(){
+  showView("multi");
+  connectMqtt();
+  joinedAt = Date.now();
+  publishPresence();
+  if(heartbeatTimer) clearInterval(heartbeatTimer);
+  heartbeatTimer = setInterval(()=>{ publishPresence(); prunePresences(); }, 8000);
+  if(renderTimer) clearInterval(renderTimer);
+  renderTimer = setInterval(()=>{ if(currentView==="multi") renderMulti(); }, 200);
+  renderMulti();
+}
+function leaveMulti(){
+  if(mqttClient && mqttConnected){
+    mqttClient.publish(T_PLAYERS+myId, "", {retain:true,qos:1}); /* 清除自己的 retained presence */
+  }
+  delete presences[myId];
+  if(heartbeatTimer) clearInterval(heartbeatTimer);
+  if(renderTimer) clearInterval(renderTimer);
+  goHome();
+}
+window.addEventListener("beforeunload",()=>{
+  if(mqttClient && mqttConnected && currentView==="multi"){
+    try{ mqttClient.publish(T_PLAYERS+myId, "", {retain:true,qos:0}); }catch(e){}
+  }
+});
+function connectMqtt(){
+  if(mqttClient) { if(!mqttConnected) mqttClient.reconnect(); return; }
+  if(typeof mqtt === "undefined"){ renderMulti(); return; }
+  mqttClient = mqtt.connect(MQTT_URL, {
+    clientId: "ckw-" + myId + "-" + Math.random().toString(36).slice(2,8),
+    clean: true, reconnectPeriod: 3000, connectTimeout: 10000
+  });
+  mqttClient.on("connect", ()=>{
+    mqttConnected = true;
+    mqttClient.subscribe([T_CONFIG, T_STATE, T_OVERRIDES, T_PLAYERS+"+", T_ANSWER], {qos:1});
+    if(currentView==="multi" && myName) publishPresence(); /* 重連後恢復 */
+    renderMulti();
+  });
+  mqttClient.on("close", ()=>{ mqttConnected=false; if(currentView==="multi") renderMulti(); });
+  mqttClient.on("error", ()=>{ mqttConnected=false; });
+  mqttClient.on("message", (topic, payload)=>{
+    const text = payload.toString();
+    try{
+      if(topic === T_CONFIG){ roomConfig = text ? JSON.parse(text) : null; }
+      else if(topic === T_STATE){
+        const prevGame = roomState.gameId;
+        roomState = text ? JSON.parse(text) : {phase:"lobby",gameId:null,questions:[],startAt:0,seconds:10};
+        if(roomState.gameId !== prevGame){ myAnswers = {}; myGameId = roomState.gameId; }
+        if(roomState.gameId && roomState.gameId !== myGameId){ myAnswers={}; myGameId=roomState.gameId; }
+      }
+      else if(topic === T_OVERRIDES){ overrides = text ? JSON.parse(text) : {}; }
+      else if(topic.startsWith(T_PLAYERS)){
+        const id = topic.slice(T_PLAYERS.length);
+        if(!text) delete presences[id];
+        else presences[id] = JSON.parse(text);
+      }
+      else if(topic === T_ANSWER){
+        /* 管理者彙總作答：即時更新該玩家 presence 的答案並重新計分廣播畫面 */
+        const a = JSON.parse(text);
+        if(presences[a.playerId] && a.gameId === roomState.gameId){
+          presences[a.playerId].gameId = a.gameId;
+          presences[a.playerId].answers = presences[a.playerId].answers || {};
+          if(!(a.qIdx in presences[a.playerId].answers)) presences[a.playerId].answers[a.qIdx] = a.answer;
+        }
+      }
+    }catch(e){ /* 忽略壞訊息 */ }
+    if(currentView==="multi") renderMulti();
+  });
+}
+function publish(topic, obj, retain){
+  if(mqttClient && mqttConnected) mqttClient.publish(topic, JSON.stringify(obj), {retain:!!retain, qos:1});
+}
+function publishPresence(){
+  if(!myName) return;
+  const p = { name:myName, joinedAt:joinedAt, lastSeen:Date.now(), gameId:myGameId, answers:myAnswers };
+  presences[myId] = p;
+  publish(T_PLAYERS+myId, p, true);
+}
+function prunePresences(){
+  const now = Date.now();
+  Object.keys(presences).forEach(id=>{
+    if(id!==myId && now - (presences[id].lastSeen||0) > 30000) delete presences[id];
+  });
+}
+/* 名單與角色：依加入時間排序，未被拉入觀戰的前 4 名是玩家，其餘觀戰 */
+function roster(){
+  prunePresences();
+  const all = Object.keys(presences).map(id=>Object.assign({id}, presences[id]))
+    .sort((a,b)=>(a.joinedAt||0)-(b.joinedAt||0));
+  let playerCount = 0;
+  all.forEach(p=>{
+    if(overrides[p.id]==="spectator") p.role = "spectator";
+    else if(playerCount < 4){ p.role = "player"; playerCount++; }
+    else p.role = "spectator";
+    p.score = scoreOf(p);
+  });
+  return all;
+}
+function scoreOf(p){
+  if(!roomState.questions || !roomState.questions.length) return 0;
+  if(p.gameId !== roomState.gameId || !p.answers) return 0;
+  let s = 0;
+  Object.keys(p.answers).forEach(k=>{
+    const q = roomState.questions[Number(k)];
+    if(q) s += (p.answers[k] === q.isKw) ? 1 : -1;
+  });
+  return s;
+}
+function currentQuestion(){
+  if(roomState.phase!=="playing" || !roomState.questions.length) return {idx:-1,leftMs:0,phase:roomState.phase};
+  const sec = roomState.seconds || 10;
+  const elapsed = Date.now() - roomState.startAt;
+  if(elapsed < 0) return {idx:-1,leftMs:-elapsed,phase:"countdown"};
+  const idx = Math.floor(elapsed/(sec*1000));
+  if(idx >= roomState.questions.length) return {idx:roomState.questions.length,leftMs:0,phase:"finished"};
+  return {idx, leftMs:(idx+1)*sec*1000-elapsed, phase:"playing"};
+}
+function setMultiTab(tab){
+  multiTab = tab;
+  $("tab-play").classList.toggle("active", tab==="play");
+  $("tab-watch").classList.toggle("active", tab==="watch");
+  lastRenderedKey = "";
+  renderMulti();
+}
+function renderLeaderboard(list){
+  const players = list.filter(p=>p.role==="player").slice().sort((a,b)=>b.score-a.score || (a.joinedAt-b.joinedAt));
+  if(!players.length){ $("lb-list").innerHTML = '<div class="lb-empty">等待玩家加入…</div>'; return; }
+  $("lb-list").innerHTML = players.map((p,i)=>
+    '<div class="lb-row'+(p.id===myId?" me":"")+'"><span>'+(i+1)+'. '+esc(p.name)+(p.id===myId?"（我）":"")+'</span><span class="score">'+p.score+' 分</span></div>'
+  ).join("");
+}
+function panelsHTML(list){
+  const players = list.filter(p=>p.role==="player");
+  const cq = currentQuestion();
+  let html = '<div class="grid14">';
+  for(let i=0;i<4;i++){
+    const p = players[i];
+    if(!p){ html += '<div class="panel empty">P'+(i+1)+' 等待玩家</div>'; continue; }
+    let state = "等待開始";
+    if(cq.phase==="playing"){
+      const answered = p.gameId===roomState.gameId && p.answers && (cq.idx in p.answers);
+      state = "第 "+(cq.idx+1)+" 題<br>"+(answered?"✅ 已作答":"⏳ 未作答");
+    } else if(cq.phase==="finished" || roomState.phase==="finished") state = "競賽結束";
+    else if(cq.phase==="countdown") state = "即將開始…";
+    html += '<div class="panel"><div class="pname">P'+(i+1)+' · '+esc(p.name)+(p.id===myId?"（我）":"")+'</div>'
+      + '<div class="pscore">'+p.score+' 分</div><div class="pstate">'+state+'</div></div>';
+  }
+  return html + '</div>';
+}
+function renderMulti(){
+  if(currentView!=="multi") return;
+  const list = roster();
+  renderLeaderboard(list);
+  const me = list.find(p=>p.id===myId);
+  const myRole = me ? me.role : "spectator";
+  const cq = currentQuestion();
+  const conn = '<span class="status-dot'+(mqttConnected?" on":"")+'"></span>'+(mqttConnected?"已連線":"連線中…");
+  let html = '<div class="room-info">'+conn+' · 房間玩家 '+list.filter(p=>p.role==="player").length+' / 4'
+    + (list.some(p=>p.role==="spectator") ? ' · 觀戰 '+list.filter(p=>p.role==="spectator").length+' 人' : '')
+    + (myName ? ' · 你是'+(myRole==="player"?"玩家":"觀戰者") : '') + '</div>';
+
+  if(multiTab==="watch" || myRole==="spectator" && roomState.phase==="playing"){
+    /* 1:4 觀戰畫面（觀戰者不能作答） */
+    if(cq.phase==="playing"){
+      const q = roomState.questions[cq.idx];
+      html += '<div class="q-meta">👀 觀戰中 · 第 '+(cq.idx+1)+' / 10 題</div>' + timerHTML("multi")
+        + '<div class="word">'+esc(q.word)+'</div>';
+    } else if(roomState.phase==="finished" || cq.phase==="finished"){
+      html += '<div class="q-meta">🏁 競賽結束</div>' + finalRankingHTML(list);
+    } else {
+      html += '<div class="q-meta">👀 觀戰畫面</div><div class="word">⏳</div><p style="color:#94a3b8">等待管理者開始競賽</p>';
+    }
+    html += panelsHTML(list);
+  } else if(roomState.phase==="playing" && cq.phase==="countdown"){
+    html += '<div class="q-meta">競賽即將開始</div><div class="word">'+Math.ceil(cq.leftMs/1000)+'</div><p style="color:#94a3b8">準備好！共 10 題，每題 '+(roomState.seconds||10)+' 秒</p>';
+  } else if(roomState.phase==="playing" && cq.phase==="playing"){
+    const q = roomState.questions[cq.idx];
+    const answered = cq.idx in myAnswers;
+    html += '<div class="q-meta">⚔️ 多人 PK · 第 '+(cq.idx+1)+' / 10 題</div>' + timerHTML("multi")
+      + '<div class="word">'+esc(q.word)+'</div>'
+      + '<div class="q-meta" style="margin-bottom:16px">這個字是 C 語言關鍵字嗎？</div>'
+      + '<div class="yn"><button class="yes" '+(answered?"disabled":"")+' onclick="answerMulti(true)">是</button>'
+      + '<button class="no" '+(answered?"disabled":"")+' onclick="answerMulti(false)">否</button></div>'
+      + '<div class="feedback info">'+(answered?"已作答，等待下一題…":"")+'</div>'
+      + '<div class="my-score">目前分數 <b>'+(me?me.score:0)+'</b> 分</div>';
+  } else if(roomState.phase==="finished" || cq.phase==="finished"){
+    html += '<div class="q-meta">🏁 競賽結束</div>' + finalRankingHTML(list) + panelsHTML(list)
+      + '<p style="color:#94a3b8;margin-top:14px">等待管理者重置或開始下一局</p>';
+  } else {
+    /* 大廳 */
+    const players = list.filter(p=>p.role==="player");
+    const spectators = list.filter(p=>p.role==="spectator");
+    html += '<div class="q-meta">🏠 等待室（同時只能有一個房間，最多 4 人）</div><div class="slots">';
+    for(let i=0;i<4;i++){
+      const p = players[i];
+      html += p
+        ? '<div class="slot filled"><div class="pname">P'+(i+1)+' · '+esc(p.name)+(p.id===myId?"（我）":"")+'</div><div class="prole">玩家</div></div>'
+        : '<div class="slot"><div class="pname" style="color:#475569">P'+(i+1)+'</div><div class="prole">等待加入…</div></div>';
+    }
+    html += '</div>';
+    if(spectators.length) html += '<p style="color:#94a3b8;font-size:14px">👀 觀戰者：'+spectators.map(p=>esc(p.name)).join("、")+'</p>';
+    html += '<p style="color:#94a3b8;margin-top:12px;line-height:1.8">每題 '+(secondsPerQ())+' 秒 · 共 10 題 · 題目全部統一<br>等待管理者開始競賽（未滿 4 人也可開始）</p>';
+    if(!isAdmin) html += '<button class="ghost-btn" onclick="openAdmin()">🔐 我是管理者</button>';
+  }
+  /* 避免每 200ms 整段重繪造成按鈕閃爍：只在結構改變時重繪，倒數另外更新 */
+  const key = [multiTab,myRole,roomState.phase,roomState.gameId,cq.phase,cq.idx,
+    list.map(p=>p.id+p.name+p.role+p.score+JSON.stringify(p.answers||{})).join("|"),
+    cq.idx in myAnswers, mqttConnected, isAdmin].join("#");
+  if(key !== lastRenderedKey){
+    lastRenderedKey = key;
+    $("multi-area").innerHTML = html;
+    renderAdmin(list);
+  }
+  if(cq.phase==="playing") updateTimerUI("multi", cq.leftMs, roomState.seconds||10);
+}
+function finalRankingHTML(list){
+  const players = list.filter(p=>p.role==="player").slice().sort((a,b)=>b.score-a.score || (a.joinedAt-b.joinedAt));
+  if(!players.length) return "";
+  const medals = ["🥇","🥈","🥉","4️⃣"];
+  return '<div class="result-list" style="font-family:inherit">'+players.map((p,i)=>
+    '<div>'+medals[i]+' <b>'+esc(p.name)+'</b>'+(p.id===myId?"（我）":"")+' — '+p.score+' 分</div>').join("")+'</div>';
+}
+function answerMulti(ans){
+  const cq = currentQuestion();
+  if(cq.phase!=="playing") return;
+  const me = roster().find(p=>p.id===myId);
+  if(!me || me.role!=="player") return;          /* 觀戰者不能作答 */
+  if(cq.idx in myAnswers) return;
+  myAnswers[cq.idx] = ans;
+  myGameId = roomState.gameId;
+  publish(T_ANSWER, {playerId:myId, gameId:roomState.gameId, qIdx:cq.idx, answer:ans, at:Date.now()}, false);
+  publishPresence();                              /* retained 保存，斷線重連可恢復 */
+  lastRenderedKey = "";
+  renderMulti();
+}
+
+/* ============ 管理者 ============ */
+function openAdmin(){
+  connectMqtt();
+  if(isAdmin){ setMultiTab("watch"); renderAdmin(roster()); document.getElementById("admin-area").scrollIntoView({behavior:"smooth"}); return; }
+  const firstTime = !(roomConfig && roomConfig.hash);
+  $("admin-modal-title").textContent = firstTime ? "第一次使用：設定管理者密碼" : "管理者登入";
+  $("admin-pw2").classList.toggle("hidden", !firstTime);
+  $("admin-pw").value = ""; $("admin-pw2").value = ""; $("admin-err").textContent = "";
+  $("admin-modal").classList.remove("hidden");
+  setTimeout(()=>$("admin-pw").focus(),50);
+}
+function closeAdminModal(){ $("admin-modal").classList.add("hidden"); }
+async function confirmAdmin(){
+  const pw = $("admin-pw").value;
+  if(!pw){ $("admin-err").textContent = "請輸入密碼"; return; }
+  if(!mqttConnected){ $("admin-err").textContent = "尚未連上同步伺服器，請稍等幾秒再試"; return; }
+  if(!(roomConfig && roomConfig.hash)){
+    if(pw.length < 4){ $("admin-err").textContent = "密碼至少 4 個字元"; return; }
+    if(pw !== $("admin-pw2").value){ $("admin-err").textContent = "兩次密碼不一致"; return; }
+    const salt = Math.random().toString(36).slice(2,12);
+    const hash = await sha256(salt + ":" + pw);   /* 只保存雜湊，不存明文 */
+    roomConfig = { salt, hash, seconds: secondsPerQ() };
+    publish(T_CONFIG, roomConfig, true);
+    isAdmin = true;
+  } else {
+    const hash = await sha256(roomConfig.salt + ":" + pw);
+    if(hash !== roomConfig.hash){ $("admin-err").textContent = "密碼錯誤"; return; }
+    isAdmin = true;
+  }
+  closeAdminModal();
+  lastRenderedKey = "";
+  renderMulti();
+  document.getElementById("admin-area").scrollIntoView({behavior:"smooth"});
+}
+$("admin-pw").addEventListener("keydown",e=>{ if(e.key==="Enter") confirmAdmin(); });
+function renderAdmin(list){
+  const box = $("admin-area");
+  if(!isAdmin){ box.innerHTML = ""; return; }
+  list = list || roster();
+  const sec = secondsPerQ();
+  box.innerHTML = '<div class="admin-box"><h3>🔐 管理者後臺</h3>'
+    + '<div class="admin-row"><label>每題秒數</label><input type="number" id="admin-seconds" min="3" max="60" value="'+sec+'">'
+    + '<button class="admin-btn" onclick="adminSetSeconds()">套用秒數</button></div>'
+    + '<div class="admin-row">'
+    + '<button class="admin-btn start" onclick="adminStart()">▶ 開始競賽（未滿 4 人也可）</button>'
+    + '<button class="admin-btn warn" onclick="adminEnd()">⏹ 結束競賽</button>'
+    + '<button class="admin-btn danger" onclick="adminReset()">↺ 重置房間</button>'
+    + '<button class="admin-btn" onclick="adminLogout()">登出管理者</button></div>'
+    + '<h3 style="margin-top:16px">👥 玩家管理（拉入觀戰 / 拉回）</h3>'
+    + (list.length ? list.map(p=>
+        '<div class="admin-player"><span>'+esc(p.name)+(p.id===myId?"（我）":"")+' · '+(p.role==="player"?"玩家":"觀戰者")+' · '+p.score+' 分</span>'
+        + (overrides[p.id]==="spectator"
+            ? '<button onclick="adminSetRole(\''+p.id+'\',null)">拉回玩家</button>'
+            : '<button onclick="adminSetRole(\''+p.id+'\',\'spectator\')">拉入觀戰</button>')
+        + '</div>').join("")
+      : '<p style="color:#94a3b8">目前沒有玩家在房間</p>')
+    + '<h3 style="margin-top:16px">👀 1:4 觀戰畫面</h3>'
+    + panelsHTML(list)
+    + '</div>';
+}
+function adminSetSeconds(){
+  const v = Math.max(3, Math.min(60, parseInt($("admin-seconds").value,10) || 10));
+  roomConfig = Object.assign({}, roomConfig, {seconds:v});
+  publish(T_CONFIG, roomConfig, true);
+  lastRenderedKey = ""; renderMulti();
+  alert("已設定每題 "+v+" 秒（下一局生效）");
+}
+function adminStart(){
+  const players = roster().filter(p=>p.role==="player");
+  if(!players.length){ alert("目前沒有玩家，先等玩家加入再開始"); return; }
+  const state = {
+    phase:"playing",
+    gameId:"g"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+    questions: makeQuestions(),
+    startAt: Date.now()+3000,
+    seconds: secondsPerQ()
+  };
+  roomState = state; myAnswers = {}; myGameId = state.gameId;
+  publish(T_STATE, state, true);
+  publishPresence();
+  lastRenderedKey = ""; renderMulti();
+}
+function adminEnd(){
+  roomState = Object.assign({}, roomState, {phase:"finished"});
+  publish(T_STATE, roomState, true);
+  lastRenderedKey = ""; renderMulti();
+}
+function adminReset(){
+  roomState = {phase:"lobby", gameId:null, questions:[], startAt:0, seconds:secondsPerQ()};
+  overrides = {};
+  myAnswers = {}; myGameId = null;
+  publish(T_STATE, roomState, true);
+  publish(T_OVERRIDES, overrides, true);
+  publishPresence();
+  lastRenderedKey = ""; renderMulti();
+}
+function adminSetRole(id, role){
+  if(role) overrides[id] = role; else delete overrides[id];
+  publish(T_OVERRIDES, overrides, true);
+  lastRenderedKey = ""; renderMulti();
+}
+function adminLogout(){
+  isAdmin = false;
+  $("admin-area").innerHTML = "";
+  lastRenderedKey = ""; renderMulti();
+}
+
+/* ============ 啟動與 hash 路由 ============ */
+function routeFromHash(){
+  const h = location.hash;
+  if(h==="#solo") enterSolo();
+  else if(h==="#multi") enterMulti();
+  else if(h==="#guide" || h==="#spectate") showView("guide");
+  else showView("home");
+}
+window.addEventListener("hashchange", routeFromHash);
+initGuide();
+refreshNameChips();
+connectMqtt(); /* 先連線取得管理者設定的每題秒數（retained config） */
+routeFromHash();
+</script>
+</body>
+</html>
