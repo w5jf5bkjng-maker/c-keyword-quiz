@@ -75,6 +75,7 @@ h1 .c{color:#38bdf8}
 .panel .pscore{font-size:30px;font-weight:800;color:#fbbf24;margin:6px 0}
 .panel .pstate{color:#94a3b8;font-size:14px;line-height:1.7}
 .panel.empty{color:#475569;display:flex;align-items:center;justify-content:center}
+.qr-img{width:150px;height:150px;background:#fff;padding:8px;border-radius:12px;margin:6px auto 12px;display:block}
 .admin-box{margin-top:16px;background:#111c33;border:1px solid #7c2d12;border-radius:16px;padding:18px;text-align:left}
 .admin-box h3{color:#fb923c;margin-bottom:12px}
 .admin-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
@@ -132,18 +133,21 @@ footer{text-align:center;color:#475569;font-size:13px;padding:28px 0 10px;line-h
       <div class="icon">🎯</div>
       <h2>單人練習</h2>
       <p>自己一個人練習 10 題，熟悉 C 語言關鍵字，答完看總分與每題對錯。</p>
+      <img class="qr-img" alt="單人練習 QR code" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZoAAAGaAQAAAAAefbjOAAADE0lEQVR4nO2cW4rjMBBFb40M+VQgC/BS5B3Mmnpn1lJ6AQPSZ0DmzkdJfvQMDN3pcR4ufQRH+BAJi3rcKkeIT4/44/MMYJBBBhlkkEEGvSYkdXRtOnd1bsAkQG43DHdZnkH7Q4EkmQAgdwD8VTh6ElFOBOBIktxC+y3PoP2hXA2ADL5Aj0VIAMd249qCPMmeDPo2SAZPIp6hx0KG//ZLBj0c1P05NXVEPgOAYPm8+ZcMei7Ik9VD5A4ywJEjHBFa9ECy3G95Bu0GVRsR1RA4AHBFAEBCugDIlwJg2hiKB9+TQbdAeiLWUra/ynLF2Bdwe8PD78mgWyBoVhkSAMCRo/qPdsXkWlraUlCOD74ng74D8iTJa9OgfIEMWUSkr3McMWcdT7Ing74CzV5j6oh8YfUYWdRRCOAosSckpLNw7+UZtDu08hrtyhHwBfUKgKqX883mNQ4DRRE1EeR7B8T+KgjJUbS44UkZ7rg8g3aBqmWAZ7UM8CQCCzSerFK2I0dfav3DbMQrQ80R6Jf64Jen3xSq6knMa7w+VB+yJplLRJGqSLlUuhCSZZ9HgOYTsf5ar5seUQPNZjLsRBwA0hp4YAGidHOaMakewTF34JtVww8BzU/ZUZAvlJAuYOyv0uZOlJDOpkccBVrFEU24ZA0v1/6jAGilUPMax4AmqQ11+nEikEU0xhwBrEtgz7Ing74MadNU4FUQ+wKENK0qHEA+1XaJ+yzPoHvEEQBqXaMriD8JxLMrEkZHwCdASx87L8+g3aF1XWOcEw6NGRKgutRiHiyOeHlocyL0wc8BJKpWpUOVbTsRrw61XKONVtJwq2JnFaeS5RpHgDSOaEmEK4znpOIU4BME/lfXmi3n5roH35NBt0ArK6CWIbAp1stYyl1mIw4D5fmlTtUjRFanRBsn/Fz4epI9GfRNUAsh3rSBZpIaR7zbm8BHgP7yTheA2JdOqgoBfZuDsZ8dyYPvyaBboI9xxNKOXwVsT+3Tt/6Ig0CbghaWVtvaSLVpnDA94giQ8N/3fBz2z2QGGWSQQQYZZBAA/Ab/Z1LwDwZOyAAAAABJRU5ErkJggg==">
       <button class="btn-solo" onclick="enterSolo()">進入單人練習</button>
     </div>
     <div class="card">
       <div class="icon">⚔️</div>
       <h2>多人 PK</h2>
       <p>最多 4 人同房競賽，題目全部統一，即時排行榜，管理者控制開始。</p>
+      <img class="qr-img" alt="多人 PK QR code" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZoAAAGaAQAAAAAefbjOAAADAElEQVR4nO2czW3jMBBG36wI+EgDKSClUB2kpG1NKsUdkMcAFGYPQ8paZC9ZJ7JjDQ9yJOrBJEzMzzdkRPl0m399ngGHHHLIIYcccug5IWktwNwvMhYRGVkESn9hvMvwHNoRCvaRJoDyAsSMwCIKiswyKDBUAGTv4Tl0N6g0AyC/M+gUbQWgU3/RLMi9hufQ/aBZAqTLSUXObYHI+C3f5NBPgRaRMb6LTkWE+bzIt32TQw8IdU8QFSgAMQPljMBQJU0tetgqWQ8+J4e+AJpFROQMpEtARgYlZYASABZLNe41PIf2g9C/G0RV1dw62u3fbXrwOTl0O2Tag0hANYNZi/m8iOol0PUIzzWOAG1NwRRVdWLo1gKAWCFl0IlBSW4jnh1qXmOK1cyD/eaqdbNU7JLy+vKDz8mhr4BKQMbYLIOMJdgFiojJVPP5jsNzaDdoNQXV/IJO9qzS7cZgvc1QuI14dqitiOYS6rYn6TaEMGXbV8TTQ5Y/WFWr/bUEpbxUYFAhtg4hrjLVg8/JoVugHixCNwAMPZTUuql0kfLgesQBoI9xhClUw6pV9TgiqccRR4A2NqJFChnAtIdKXyquRxwG6pGlroshVq5RJKwVDtcjjgFtvEYXLnuGYQ4DaL1uIw4Brdnn0MPL3IIJsxaa1y1Vnn0eAmrVq/m1IkkXu5WUl6BWCI81QDkp89ugvs/y+aGNQnW9tQrHxk10d+JxxLEgCyVLMJOhmpe+q87KHCf9B7Tf8BzaBdrGEa32ud2G3a0FrkccBVpVbMs1NnsqW8wQlbbZ0pTtfYfn0J2g65kunUqwbZekPKhI9xrAenzjR8zJoZug1ONJkdfrPpn3vhhitf0RMt5neA7tD/UzXaS8CLCITuXU6hqziFz17B8zJ4e+BuopRXMYLNKCyoufBD4CFD48ie9CupyU+S23R7OAzq/rIZ4Hn5NDt0BrpatVvnvO2epbXZxaE1TPPp8d6pUua60G3tbGuj+7veea5REg8f9M5pBDDjnkkEMO/Sf0B7j7aOqBNTi4AAAAAElFTkSuQmCC">
       <button class="btn-multi" onclick="enterMulti()">進入多人 PK</button>
     </div>
     <div class="card">
       <div class="icon">📖</div>
       <h2>關鍵字導覽</h2>
       <p>C 與 C++ 關鍵字的基本語法、範例與說明，含迴圈專區與常見陷阱整理。</p>
+      <img class="qr-img" alt="關鍵字導覽 QR code" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZoAAAGaAQAAAAAefbjOAAADE0lEQVR4nO2cW27bOBSGv38owI8UkAV0KfQOuqRgltQdSEvxAgpQjwEonD6QlJW2wKCTGduxDh9ysfUhJHzwnysj44/X/NefM+CQQw455JBDDj0npLYGmPsXnRdJZ1bB0h8432V7Dt0QGuq3NAEsL0DMCFYZGJoVDAgFAN16ew7dDVqaAOj1MmBTrBaATf3BqiD32p5DN4OGn1+Yx4DS5WQiZpTyC0rf7rU9hx4Fim+yaZGYx1X/619y6MGgrhHRgAUgfpexjAhCUZpa9LCvZD34mRz6D6BZkjQC6XIynQlGygDLALDWVONe23PodhD2fkE0M8tgZoX26/s1PfiZHPo4VGsP0oBZXptazGMws8tAr0d4rnEEiKsydHkIXS0AiAVSBpsIRnKNeHaoeY0pFswyAMHMrGCWw85Uqlm413h6qGlEjSKjGWxBZepCYVPsP7lFPD20eY0CKQcjWYFkha4bob1bhcIt4tmhrhHVBMxquADQhCK3EKJWtt0inh7ass8CWwhB2sLL5jqaULjXeH6of8jQfQXQPUTZdbquVuIW8dRQjyO4OoeWgl6T0RZlmMcRx4G6MrxJr5c+GJPyKunLm2xaBuxvr1AdAqqfsojfB6XLAMQyGMsqIJhYTqaUR5TyKLv19hy6ObSrUFU3MQEtisxhX7jEa5aHgHqukZvrqHaQeo2ivVHtxbPP40A6A3q1gs6ssolVrckVC7Cc9oWKz3Emhz4GxQKzTr2RsQxIY2iTEs1rrGo+5ZOcyaF/A201y55a1nbXtfEVC10evB5xBGjrdIVmDLv+Fmz9ULwecRToNzNUZdcP3StI9lzjCFCvR9QVivXBygGi1UIFLC/1/obXIw4DbSGENAaD5WRQL/j1hGMeW07yWc7k0MfiCNp8BLAbjXhXpuqexb3GoaBk7YKfVC/vrGpxxMVvAh8B+uWWHwRTupyM+Wtur8wCm79sl3ge/EwOfQTaZRPVTUx0X1HHp6LVDrnPRxwE2s1HcO1lVdvYzWe3Cz1uEc8Pyf75mZ+X/2cyhxxyyCGHHHII4Adai5x+96LfqQAAAABJRU5ErkJggg==">
       <button class="btn-guide" onclick="showView('guide')">查看關鍵字導覽</button>
     </div>
   </div>
